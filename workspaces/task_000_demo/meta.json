@@ -1,0 +1,31 @@
+{
+  "id": "task_000_demo",
+  "title": "评估开源项目 FateOps 的冷启动发布策略",
+  "status": "created",
+  "createdAt": "2026-12-23T10:38:14.836Z",
+  "slotCount": 3,
+  "rubric": [
+    {
+      "id": "R1",
+      "criterion": "所有建议必须严格遵守 0 元预算与每日 1-2 小时人力约束，不能出现需要花钱买量或全职运营的方案。",
+      "weight": "hard"
+    },
+    {
+      "id": "R2",
+      "criterion": "必须至少指出 2 个会导致冷启动失败的具体反面风险及规避动作。",
+      "weight": "hard"
+    },
+    {
+      "id": "R3",
+      "criterion": "必须给出首周（Day 1 - Day 7）可执行的具体行动顺序。",
+      "weight": "hard"
+    },
+    {
+      "id": "R4",
+      "criterion": "严格按 4 段式结构化收口协议输出（核心结论 / 支撑论据 / 最大风险 / 行动项）。",
+      "weight": "hard"
+    }
+  ],
+  "slots": [],
+  "firedHistory": []
+}

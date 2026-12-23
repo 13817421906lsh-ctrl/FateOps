@@ -1,0 +1,173 @@
+import fs from 'fs';
+import path from 'path';
+import { NextRequest, NextResponse } from 'next/server';
+import { buildAgentsDispatchCommand, writeSlotDispatchFiles } from '@/lib/bridge-engine';
+import { assembleAgentSystemPrompt } from '@/lib/gacha-engine';
+import { chatCompletion, isByokConfigured } from '@/lib/llm-client';
+import {
+  ensureTaskMeta,
+  getTaskDir,
+  readRoster,
+  readTraitsDb,
+  saveTaskMeta,
+  syncTaskFromDisk,
+} from '@/lib/fs-store';
+
+export const dynamic = 'force-dynamic';
+
+export async function POST(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await context.params;
+    const body = (await req.json().catch(() => ({}))) as {
+      mode?: 'bridge' | 'byok';
+      onlySlotId?: string;
+    };
+
+    const taskDir = getTaskDir(id);
+    const meta = ensureTaskMeta(id);
+    if (meta.slots.length === 0) {
+      return NextResponse.json({ error: '请先招募分配工位后再派工' }, { status: 400 });
+    }
+
+    const traits = readTraitsDb();
+    const roster = readRoster();
+    const currentDetail = syncTaskFromDisk(id);
+
+    // Ensure dispatch files are freshly generated before running in either mode
+    writeSlotDispatchFiles({
+      taskDir,
+      taskId: id,
+      meta,
+      traits,
+      rosterEmployees: roster.employees,
+      briefContent: currentDetail.briefContent,
+      handoffs: currentDetail.handoffs,
+      onlySlotId: body.onlySlotId,
+    });
+
+    const useByok = body.mode !== 'bridge' && isByokConfigured();
+
+    // Default App-Bridge mode: zero error, mark uncompleted slots dispatched, return universal Agent command
+    if (!useByok) {
+      const targetSlots = body.onlySlotId
+        ? meta.slots.filter((s) => s.slotId === body.onlySlotId)
+        : meta.slots;
+
+      for (const slot of targetSlots) {
+        if (slot.status !== 'completed') {
+          slot.status = 'dispatched';
+        }
+      }
+      if (meta.status === 'created' || meta.status === 'recruited') {
+        meta.status = 'dispatched';
+      }
+      saveTaskMeta(id, meta);
+
+      const detail = syncTaskFromDisk(id);
+      const dispatchCommand = buildAgentsDispatchCommand(taskDir, targetSlots, true);
+      return NextResponse.json({
+        mode: 'bridge',
+        dispatchCommand,
+        task: detail,
+      });
+    }
+
+    // Orca-style mixed BYOM parallel execution via Promise.allSettled()
+    const targetSlots = body.onlySlotId
+      ? meta.slots.filter((s) => s.slotId === body.onlySlotId)
+      : meta.slots;
+
+    const anyExplicitProvider = targetSlots.some(
+      (s) => s.executionMode === 'provider' && Boolean(s.providerId)
+    );
+
+    const apiSlots = anyExplicitProvider
+      ? targetSlots.filter((s) => s.executionMode === 'provider' && Boolean(s.providerId))
+      : targetSlots;
+    const bridgeSlots = anyExplicitProvider
+      ? targetSlots.filter((s) => s.executionMode !== 'provider' || !s.providerId)
+      : [];
+
+    for (const slot of apiSlots) {
+      slot.status = 'running';
+      slot.errorMessage = undefined;
+    }
+    for (const slot of bridgeSlots) {
+      if (slot.status !== 'completed') slot.status = 'dispatched';
+    }
+    meta.status = 'running';
+    saveTaskMeta(id, meta);
+
+    fs.mkdirSync(path.join(taskDir, 'agents'), { recursive: true });
+
+    const results = await Promise.allSettled(
+      apiSlots.map(async (slot) => {
+        const emp = roster.employees.find((e) => e.id === slot.employeeId);
+        const memories = emp?.memories ?? [];
+        const systemPrompt = assembleAgentSystemPrompt(
+          slot,
+          traits,
+          memories,
+          currentDetail.handoffs.map((h) => ({ filename: h.filename, content: h.content }))
+        );
+
+        const modelTier = emp?.modelTier === 'strong' || slot.stars >= 3 ? 'strong' : 'default';
+        const completion = await chatCompletion({
+          systemPrompt,
+          userPrompt: currentDetail.briefContent,
+          modelTier,
+          providerId: slot.providerId,
+          temperature: slot.effectiveTemperature,
+          maxTokens: modelTier === 'strong' ? 3200 : 2200,
+        });
+
+        const outPath = path.join(taskDir, slot.outputFile);
+        fs.mkdirSync(path.dirname(outPath), { recursive: true });
+        fs.writeFileSync(outPath, `${completion.content}\n`, 'utf-8');
+
+        return {
+          slotId: slot.slotId,
+          tokenUsage: completion.tokenUsage,
+          providerLabel: `${completion.providerName} · ${completion.model}`,
+        };
+      })
+    );
+
+    for (let i = 0; i < apiSlots.length; i++) {
+      const slot = apiSlots[i];
+      const settled = results[i];
+      if (settled.status === 'fulfilled') {
+        slot.status = 'completed';
+        slot.tokenUsage = settled.value.tokenUsage;
+        slot.providerLabel = settled.value.providerLabel;
+        slot.updatedAt = new Date().toISOString();
+        slot.errorMessage = undefined;
+      } else {
+        slot.status = 'error';
+        slot.errorMessage =
+          settled.reason instanceof Error ? settled.reason.message : String(settled.reason);
+      }
+    }
+
+    const allDone = meta.slots.every((s) => s.status === 'completed');
+    meta.status = allDone ? 'completed' : 'dispatched';
+    saveTaskMeta(id, meta);
+
+    const detail = syncTaskFromDisk(id);
+    return NextResponse.json({
+      mode: 'byok',
+      apiSlotCount: apiSlots.length,
+      bridgeSlotCount: bridgeSlots.length,
+      dispatchCommand: buildAgentsDispatchCommand(taskDir, bridgeSlots.length > 0 ? bridgeSlots : targetSlots, true),
+      task: detail,
+    });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : '派工执行失败' },
+      { status: 500 }
+    );
+  }
+}

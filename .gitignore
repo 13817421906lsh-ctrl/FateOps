@@ -1,0 +1,33 @@
+# Dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# Next.js & Test Build Artifacts
+/.next/
+/out/
+/.test-dist/
+tsconfig.tsbuildinfo
+
+# Environment & Secrets
+.env*
+!.env.example
+
+# Private Pro Assets, Local Providers & Personal Rosters
+/config/traits_db.pro.json
+/config/providers.local.json
+/roster/private_*.json
+
+# Local runtime task workspaces (keep demo template only)
+/workspaces/*
+!/workspaces/task_000_demo/
+
+# Internal Handoffs, Prompts & Archives
+/HANDOFF_*.md
+/ANTIGRAVITY_PROMPT.md
+*.zip
+
+# Logs & OS
+npm-debug.log*
+.DS_Store
+Thumbs.db

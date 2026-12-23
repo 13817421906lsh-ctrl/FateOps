@@ -1,0 +1,95 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    background-color: #0b0f17;
+    color: #e2e8f0;
+    color-scheme: dark;
+  }
+
+  * {
+    border-color: #1e293b;
+  }
+}
+
+/* Crisp IDE dark scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #1e293b;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #334155;
+}
+
+@keyframes fate-shatter {
+  0% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+    filter: blur(0px);
+  }
+  45% {
+    opacity: 0.7;
+    transform: scale(0.97) translateX(-4px) rotate(-0.8deg);
+    filter: hue-rotate(-30deg) brightness(1.3);
+  }
+  100% {
+    opacity: 0.12;
+    transform: scale(0.93) translateY(8px) rotate(1.5deg);
+    filter: blur(2px);
+  }
+}
+
+.animate-shatter {
+  animation: fate-shatter 420ms ease-out forwards;
+}
+
+.markdown-prose {
+  font-size: 0.875rem;
+  line-height: 1.65;
+  color: #cbd5e1;
+}
+
+.markdown-prose p {
+  margin-bottom: 0.5rem;
+}
+
+.markdown-prose ul,
+.markdown-prose ol {
+  padding-left: 1.25rem;
+  margin-bottom: 0.5rem;
+}
+
+.markdown-prose li {
+  margin-bottom: 0.25rem;
+}
+
+.markdown-prose code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.8em;
+  background-color: rgba(30, 41, 59, 0.8);
+  color: #93c5fd;
+  padding: 0.1rem 0.35rem;
+  border-radius: 0.25rem;
+}
+
+.markdown-prose pre {
+  background-color: #090d14;
+  border: 1px solid #1e293b;
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  overflow-x: auto;
+  margin: 0.5rem 0;
+}

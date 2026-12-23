@@ -1,0 +1,362 @@
+export type PlanetKey = 'sun' | 'moon' | 'rising' | 'mercury' | 'mars';
+
+export type Rarity = 'R' | 'SR' | 'SSR';
+
+export interface MbtiTrait {
+  name: string;
+  group: string;
+  dominantFunctions: string;
+  baseTemperature: number;
+  cognitiveWorkflow: string;
+  informationFocus: string;
+  blindSpot: string;
+  checklist: string[];
+  antiPatterns: string[];
+  bestFor: string[];
+}
+
+export interface PlanetRole {
+  name: string;
+  dimension: string;
+  weight: number;
+}
+
+export interface ZodiacSignTrait {
+  name: string;
+  element: string;
+  modality: string;
+  tempOffset: number;
+  placements: Record<PlanetKey, string>;
+}
+
+export interface AstrologyDB {
+  planetRoles: Record<PlanetKey, PlanetRole>;
+  signs: Record<string, ZodiacSignTrait>;
+}
+
+export type NatalChart = Record<PlanetKey, string>;
+
+export interface BaziStem {
+  name: string;
+  element: string;
+  polarity: string;
+  perkName: string;
+  tempOffset: number;
+  modifier: string;
+}
+
+export interface BaziBranch {
+  name: string;
+  group: string;
+  hiddenStems: string[];
+  perkName: string;
+  modifier: string;
+}
+
+export interface BaziTenGod {
+  name: string;
+  category: string;
+  perkName: string;
+  tempOffset: number;
+  modifier: string;
+}
+
+export interface BaziStrength {
+  name: string;
+  perkName: string;
+  modifier: string;
+}
+
+export interface BaziDB {
+  stems: Record<string, BaziStem>;
+  branches: Record<string, BaziBranch>;
+  tenGods: Record<string, BaziTenGod>;
+  strength: Record<string, BaziStrength>;
+}
+
+export interface BaziProfile {
+  stem: string;
+  branch: string;
+  tenGod: string;
+  strength: string;
+}
+
+export interface BloodTypeTrait {
+  name: string;
+  perkName: string;
+  tempOffset: number;
+  normalMode: string;
+  stressMode: string;
+  debateMode: string;
+}
+
+export interface SynergyDef {
+  id: string;
+  title: string;
+  rarity: 'SR' | 'SSR';
+  matchCondition: {
+    mbti: string[];
+    baziTenGods: string[];
+    zodiac: string[];
+  };
+  bonusPrompt: string;
+}
+
+export interface MatchedSynergy {
+  id: string;
+  title: string;
+  rarity: 'SR' | 'SSR';
+  bonusPrompt: string;
+}
+
+export interface TaskPreset {
+  id: string;
+  name: string;
+  recommendedMbti: string[];
+  rationale: string;
+}
+
+export interface TraitsDB {
+  schemaVersion: string;
+  edition?: string;
+  description: string;
+  mbti: Record<string, MbtiTrait>;
+  astrology: AstrologyDB;
+  bazi: BaziDB;
+  bloodType: Record<string, BloodTypeTrait>;
+  conflictRules: string[];
+  synergies: SynergyDef[];
+  taskPresets: TaskPreset[];
+}
+
+export interface RubricItem {
+  id: string;
+  criterion: string;
+  weight: 'hard' | 'soft';
+}
+
+export type SlotStatus = 'pending' | 'dispatched' | 'running' | 'completed' | 'error';
+
+export type TaskStatus = 'created' | 'recruited' | 'dispatched' | 'running' | 'completed' | 'judged' | 'promoted';
+
+export interface TokenUsage {
+  prompt: number;
+  completion: number;
+}
+
+export interface AgentSlot {
+  slotId: string;
+  employeeId: string;
+  codename: string;
+  mbti: string;
+  astrology: NatalChart;
+  bloodType: string;
+  bazi: BaziProfile;
+  rarity: Rarity;
+  synergy: MatchedSynergy | null;
+  stars: number;
+  isFromRoster: boolean;
+  status: SlotStatus;
+  effectiveTemperature: number;
+  dispatchFile: string;
+  outputFile: string;
+  executionMode?: 'bridge' | 'provider';
+  providerId?: string;
+  providerLabel?: string;
+  updatedAt?: string;
+  errorMessage?: string;
+  tokenUsage?: TokenUsage;
+}
+
+export interface FiredRecord {
+  slotId: string;
+  employeeId: string;
+  codename: string;
+  mbti: string;
+  reason: string;
+  handoffFile: string;
+  handoffDispatchFile: string;
+  handoffReady: boolean;
+  firedAt: string;
+}
+
+export interface TaskMeta {
+  id: string;
+  title: string;
+  status: TaskStatus;
+  createdAt: string;
+  updatedAt?: string;
+  slotCount: number;
+  presetId?: string;
+  presetName?: string;
+  recommendedMbti?: string[];
+  rubric: RubricItem[];
+  slots: AgentSlot[];
+  firedHistory: FiredRecord[];
+  promotedSlotId?: string;
+  promotedEmployeeId?: string;
+  promotedAt?: string;
+  rubricDispatchFile?: string;
+  judgeDispatchFile?: string;
+  promoteDispatchFile?: string;
+}
+
+export interface RefereeCheck {
+  rubricId: string;
+  pass: boolean;
+  note: string;
+}
+
+export type RefereeVerdict = 'RECOMMEND_PROMOTE' | 'BORDERLINE' | 'RECOMMEND_FIRE';
+
+export interface RefereeEvaluation {
+  slotId: string;
+  passedCount: number;
+  totalCount: number;
+  verdict: RefereeVerdict;
+  checks: RefereeCheck[];
+  fatalFlaws: string[];
+  standoutInsight: string;
+}
+
+export interface DivergenceItem {
+  dimension: string;
+  positions: Record<string, string>;
+  refereeNote: string;
+}
+
+export interface RefereeReport {
+  generatedAt: string;
+  evaluations: RefereeEvaluation[];
+  consensusPoints: string[];
+  divergenceMatrix: DivergenceItem[];
+}
+
+export interface EmployeeMemory {
+  taskTitle: string;
+  lesson: string;
+  earnedAt: string;
+  sourceTaskId?: string;
+  pendingRefine?: boolean;
+}
+
+export interface VerifiedArenaMeta {
+  benchmarkVersion: string;
+  winRate: number;
+  fireRate: number;
+  sampleSize: number;
+  verifiedAt: string;
+}
+
+export interface RosterEmployee {
+  cardVersion?: string;
+  id: string;
+  codename: string;
+  mbti: string;
+  astrology: NatalChart;
+  bloodType: string;
+  bazi: BaziProfile;
+  rarity: Rarity;
+  synergy: MatchedSynergy | null;
+  stars: number;
+  wins: number;
+  tasksCompleted: number;
+  modelTier: 'default' | 'strong';
+  domain?: string;
+  author?: string;
+  license?: string;
+  memories: EmployeeMemory[];
+  verifiedArena?: VerifiedArenaMeta | null;
+  createdAt: string;
+}
+
+export interface RosterFile {
+  schemaVersion: string;
+  description?: string;
+  employees: RosterEmployee[];
+}
+
+export interface LocalProviderConfig {
+  id: string;
+  name: string;
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  isReferee?: boolean;
+  createdAt: string;
+}
+
+export interface PublicProviderSummary {
+  id: string;
+  name: string;
+  baseUrl: string;
+  model: string;
+  hasApiKey: boolean;
+  maskedApiKey: string;
+  source: 'local' | 'env';
+  isReferee?: boolean;
+}
+
+export interface EngineStatus {
+  mode: 'bridge' | 'byok';
+  hasByok: boolean;
+  defaultModel: string | null;
+  strongModel: string | null;
+  refereeModel: string | null;
+  providerCount: number;
+  workspaceRoot: string;
+}
+
+export interface HandoffFileInfo {
+  filename: string;
+  relativePath: string;
+  content: string;
+  updatedAt: string;
+}
+
+export interface DispatchFileInfo {
+  filename: string;
+  relativePath: string;
+  absolutePath: string;
+  category: 'slot' | 'master' | 'referee' | 'handoff' | 'promote' | 'rubric' | 'other';
+  content: string;
+  updatedAt: string;
+}
+
+export interface TaskSummary {
+  id: string;
+  title: string;
+  status: TaskStatus;
+  slotCount: number;
+  activeSlots: number;
+  completedSlots: number;
+  presetName?: string;
+  hasReport: boolean;
+  hasFinalMerged: boolean;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface DispatchCommands {
+  allSlots: string;
+  pendingSlots: string;
+  bySlot: Record<string, string>;
+  judge: string | null;
+  rubric: string | null;
+  handoffByFile: Record<string, string>;
+  promote: string | null;
+}
+
+export interface TaskDetailResponse {
+  meta: TaskMeta;
+  briefContent: string;
+  slotOutputs: Record<string, string>;
+  handoffs: HandoffFileInfo[];
+  dispatchFiles: DispatchFileInfo[];
+  report: RefereeReport | null;
+  reportError: string | null;
+  finalMerged: string | null;
+  dispatchCommands: DispatchCommands;
+  taskDir: string;
+  syncedAt: string;
+}

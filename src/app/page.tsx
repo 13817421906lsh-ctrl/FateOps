@@ -1,0 +1,683 @@
+'use client';
+
+import { PlayCircle, Radio, RefreshCw, RotateCcw, Settings, Sparkles, Zap } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { AgentsDrawer } from '@/components/AgentsDrawer';
+import { CenterWorkbench, type CenterTab } from '@/components/CenterWorkbench';
+import { GachaCardModal, type RecruitSlotConfig } from '@/components/GachaCardModal';
+import { LeftSidebar } from '@/components/LeftSidebar';
+import { NewTaskModal } from '@/components/NewTaskModal';
+import { RightRefereePanel } from '@/components/RightRefereePanel';
+import type {
+  AgentSlot,
+  EngineStatus,
+  PublicProviderSummary,
+  RosterEmployee,
+  TaskDetailResponse,
+  TaskSummary,
+  TraitsDB,
+} from '@/lib/types';
+
+export default function FateOpsConsolePage() {
+  const [engineStatus, setEngineStatus] = useState<EngineStatus | null>(null);
+  const [providers, setProviders] = useState<PublicProviderSummary[]>([]);
+  const [agentsDrawerOpen, setAgentsDrawerOpen] = useState(false);
+  const [traits, setTraits] = useState<TraitsDB | null>(null);
+  const [roster, setRoster] = useState<RosterEmployee[]>([]);
+  const [tasks, setTasks] = useState<TaskSummary[]>([]);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
+  const [taskDetail, setTaskDetail] = useState<TaskDetailResponse | null>(null);
+  const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<CenterTab>('single');
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [shatteringSlotId, setShatteringSlotId] = useState<string | null>(null);
+  const [rerollingSlotId, setRerollingSlotId] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ msg: string; kind: 'ok' | 'err' | 'info' } | null>(null);
+
+  const [newTaskOpen, setNewTaskOpen] = useState(false);
+  const [gachaMode, setGachaMode] = useState<'recruit' | 'inspect' | 'import' | null>(null);
+  const [revealedSlots, setRevealedSlots] = useState<AgentSlot[] | null>(null);
+  const [revealedDispatchCommand, setRevealedDispatchCommand] = useState<string | null>(null);
+  const [inspectedEmployee, setInspectedEmployee] = useState<RosterEmployee | null>(null);
+
+  const showToast = useCallback((msg: string, kind: 'ok' | 'err' | 'info' = 'ok') => {
+    setToast({ msg, kind });
+    window.setTimeout(() => {
+      setToast((prev) => (prev?.msg === msg ? null : prev));
+    }, 3200);
+  }, []);
+
+  const copyText = useCallback(
+    async (text: string, label: string) => {
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast(`已复制 ${label}，可粘贴至任意 AI App`, 'ok');
+      } catch {
+        // Fallback for non-secure contexts
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast(`已复制 ${label}`, 'ok');
+      }
+    },
+    [showToast]
+  );
+
+  const loadTasks = useCallback(async () => {
+    const res = await fetch('/api/tasks', { cache: 'no-store' });
+    if (!res.ok) return [];
+    const data = (await res.json()) as { tasks: TaskSummary[] };
+    setTasks(data.tasks ?? []);
+    return data.tasks ?? [];
+  }, []);
+
+  const loadTaskDetail = useCallback(async (id: string) => {
+    const res = await fetch(`/api/tasks/${encodeURIComponent(id)}`, { cache: 'no-store' });
+    if (!res.ok) return;
+    const data = (await res.json()) as TaskDetailResponse;
+    setTaskDetail(data);
+    setSelectedSlotId((prev) => {
+      if (prev && data.meta.slots.some((s) => s.slotId === prev)) return prev;
+      return data.meta.slots[0]?.slotId ?? null;
+    });
+  }, []);
+
+  const loadRoster = useCallback(async () => {
+    const res = await fetch('/api/roster', { cache: 'no-store' });
+    if (!res.ok) return;
+    const data = (await res.json()) as { employees: RosterEmployee[] };
+    setRoster(data.employees ?? []);
+  }, []);
+
+  // Initial bootstrap
+  useEffect(() => {
+    async function init() {
+      try {
+        const [statusRes, providersRes, traitsRes, rosterRes, taskList] = await Promise.all([
+          fetch('/api/status', { cache: 'no-store' }),
+          fetch('/api/providers', { cache: 'no-store' }),
+          fetch('/api/traits', { cache: 'no-store' }),
+          fetch('/api/roster', { cache: 'no-store' }),
+          loadTasks(),
+        ]);
+
+        if (statusRes.ok) setEngineStatus((await statusRes.json()) as EngineStatus);
+        if (providersRes.ok) {
+          const pd = (await providersRes.json()) as { providers: PublicProviderSummary[] };
+          setProviders(pd.providers ?? []);
+        }
+        if (traitsRes.ok) setTraits((await traitsRes.json()) as TraitsDB);
+        if (rosterRes.ok) {
+          const rd = (await rosterRes.json()) as { employees: RosterEmployee[] };
+          setRoster(rd.employees ?? []);
+        }
+
+        const defaultTask =
+          taskList.find((t) => t.id === 'task_000_demo')?.id ?? taskList[0]?.id ?? null;
+        if (defaultTask) {
+          setActiveTaskId(defaultTask);
+          await loadTaskDetail(defaultTask);
+        }
+      } finally {
+        setInitialLoading(false);
+      }
+    }
+    void init();
+  }, [loadTaskDetail, loadTasks]);
+
+  // Live App-Bridge polling every 3s when tab is visible
+  useEffect(() => {
+    if (!activeTaskId) return;
+    const timer = window.setInterval(() => {
+      if (document.hidden) return;
+      void loadTaskDetail(activeTaskId);
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [activeTaskId, loadTaskDetail]);
+
+  const handleSelectTask = async (id: string) => {
+    setActiveTaskId(id);
+    setSelectedSlotId(null);
+    await loadTaskDetail(id);
+  };
+
+  const handleManualSync = async () => {
+    await loadTasks();
+    if (activeTaskId) await loadTaskDetail(activeTaskId);
+    await loadRoster();
+    showToast('已扫描本地 workspaces/ 与 roster/', 'info');
+  };
+
+  const handleCreateTask = async (payload: {
+    title: string;
+    briefText: string;
+    slotCount: number;
+    presetId?: string;
+    customRubric: string;
+  }) => {
+    setBusyAction('create-task');
+    try {
+      const res = await fetch('/api/tasks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || '创建失败');
+      setNewTaskOpen(false);
+      await loadTasks();
+      const createdId = data.task.meta.id as string;
+      setActiveTaskId(createdId);
+      setTaskDetail(data.task);
+      setSelectedSlotId(null);
+      setActiveTab('single');
+      showToast(`已创建工作区 ${createdId}，并生成 Rubric`, 'ok');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '创建任务失败', 'err');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleOpenRecruit = () => {
+    setRevealedSlots(null);
+    setRevealedDispatchCommand(null);
+    setGachaMode('recruit');
+  };
+
+  const handleRecruit = async (configs: RecruitSlotConfig[], singleSignMode: boolean) => {
+    if (!activeTaskId) return;
+    setBusyAction('recruit');
+    try {
+      const res = await fetch(`/api/tasks/${encodeURIComponent(activeTaskId)}/recruit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          slotCount: configs.length,
+          singleSignMode,
+          slots: configs,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || '招募失败');
+      setTaskDetail(data.task);
+      setRevealedSlots(data.task.meta.slots);
+      setRevealedDispatchCommand(data.dispatchCommand);
+      setSelectedSlotId(data.task.meta.slots[0]?.slotId ?? null);
+      await loadTasks();
+      showToast(`已招募 ${configs.length} 名员工并生成 dispatch/ 派工包`, 'ok');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '盲盒招募失败', 'err');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleRerollMetaphysics = async (slotId: string, singleSignMode = false) => {
+    if (!activeTaskId) return;
+    setRerollingSlotId(slotId);
+    try {
+      const res = await fetch(`/api/tasks/${encodeURIComponent(activeTaskId)}/recruit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          rerollSlotId: slotId,
+          singleSignMode,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || '重掷玄学命盘失败');
+      setTaskDetail(data.task);
+      setRevealedSlots((prev) => (prev ? data.task.meta.slots : prev));
+      if (data.dispatchCommand) setRevealedDispatchCommand(data.dispatchCommand);
+      await loadTasks();
+      const s = data.rerolledSlot as AgentSlot;
+      const synSuffix = s.synergy ? ` · 羁绊「${s.synergy.title}」` : '';
+      showToast(`已重掷 ${slotId}（保留 ${s.mbti}）：${s.codename} [${s.rarity}]${synSuffix}`, 'ok');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '重掷玄学命盘失败', 'err');
+    } finally {
+      setRerollingSlotId(null);
+    }
+  };
+
+  const handleUpdateSlotProvider = async (slotId: string, providerId: string) => {
+    if (!activeTaskId) return;
+    try {
+      const res = await fetch(`/api/tasks/${encodeURIComponent(activeTaskId)}/recruit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ updateProviderSlotId: slotId, providerId }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || '切换执行引擎失败');
+      setTaskDetail(data.task);
+      const label = providerId === 'bridge' ? 'App-Bridge (免 Key)' : data.updatedSlot?.providerLabel ?? providerId;
+      showToast(`${slotId} 已切换至：${label}`, 'info');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '切换执行引擎失败', 'err');
+    }
+  };
+
+  const handleDemoAction = async (action: 'load' | 'reset') => {
+    setBusyAction(action === 'load' ? 'demo-load' : 'demo-reset');
+    try {
+      const res = await fetch('/api/tasks/task_000_demo/demo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || '演练操作失败');
+      setActiveTaskId('task_000_demo');
+      setTaskDetail(data.task);
+      await loadTasks();
+      if (action === 'load') {
+        setSelectedSlotId(data.task.meta.slots[0]?.slotId ?? null);
+        setActiveTab('diff');
+        showToast('已载入 Demo 演练回放（含红绿 Diff 与 4/4 / 3/4 / 2/4 裁判报告）', 'ok');
+      } else {
+        setSelectedSlotId(null);
+        setActiveTab('single');
+        showToast('已重置 task_000_demo 至干净待招募状态', 'info');
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '演练操作失败', 'err');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleRunBridgeDispatch = async () => {
+    if (!activeTaskId) return;
+    setBusyAction('run-bridge');
+    try {
+      const res = await fetch(`/api/tasks/${encodeURIComponent(activeTaskId)}/run`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'bridge' }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || '派工准备失败');
+      setTaskDetail(data.task);
+      await loadTasks();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '派工失败', 'err');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleRunByokRace = async () => {
+    if (!activeTaskId) return;
+    setBusyAction('run-byok');
+    try {
+      const res = await fetch(`/api/tasks/${encodeURIComponent(activeTaskId)}/run`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'byok' }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'BYOK 并发执行失败');
+      setTaskDetail(data.task);
+      await loadTasks();
+      showToast('BYOK 并发执行已完成', 'ok');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'BYOK 执行失败', 'err');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleJudgeBridge = async () => {
+    if (!activeTaskId) return;
+    setBusyAction('judge-bridge');
+    try {
+      const res = await fetch(`/api/tasks/${encodeURIComponent(activeTaskId)}/judge`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'bridge' }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || '生成裁判指令失败');
+      setTaskDetail(data.task);
+      await copyText(data.dispatchCommand, '通用客观裁判盲审指令');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '裁判指令生成失败', 'err');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleJudgeByok = async () => {
+    if (!activeTaskId) return;
+    setBusyAction('judge-byok');
+    try {
+      const res = await fetch(`/api/tasks/${encodeURIComponent(activeTaskId)}/judge`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'byok' }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || '自动盲审失败');
+      setTaskDetail(data.task);
+      setActiveTab('diff');
+      await loadTasks();
+      showToast('裁判盲审完成，已更新分歧 Diff 视图', 'ok');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '自动盲审失败', 'err');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleFireConfirm = async (
+    slotId: string,
+    reason: string,
+    useLocalFallback: boolean,
+    replacementMbti?: string
+  ) => {
+    if (!activeTaskId) return;
+    setBusyAction('fire');
+    setShatteringSlotId(slotId);
+    try {
+      await new Promise((r) => setTimeout(r, 380));
+      const res = await fetch(`/api/tasks/${encodeURIComponent(activeTaskId)}/fire`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          slotId,
+          reason,
+          useLocalFallback,
+          replacementMbti,
+          autoRun: Boolean(engineStatus?.hasByok),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || '裁员重抽失败');
+      setTaskDetail(data.task);
+      await loadTasks();
+      if (data.dispatchCommand) {
+        await copyText(data.dispatchCommand, '裁员交接 + 继任者通用派工指令');
+      } else {
+        showToast(`已裁员并重抽为 ${data.replacement.codename}`, 'ok');
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '裁员重抽失败', 'err');
+    } finally {
+      setShatteringSlotId(null);
+      setBusyAction(null);
+    }
+  };
+
+  const handlePromote = async (slotId: string, customContent?: string) => {
+    if (!activeTaskId) return;
+    setBusyAction('promote');
+    try {
+      const res = await fetch(`/api/tasks/${encodeURIComponent(activeTaskId)}/promote`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(
+          customContent !== undefined ? { slotId, customContent } : { slotId }
+        ),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || '采纳升星失败');
+      setTaskDetail(data.task);
+      setRoster(data.roster?.employees ?? []);
+      setActiveTab('final');
+      await loadTasks();
+      showToast(
+        `⭐ ${data.employee.codename} 已升至 ${data.employee.stars}★ 并写入 final_merged.md`,
+        'ok'
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '采纳升星失败', 'err');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleImportRosterJson = async (jsonText: string) => {
+    setBusyAction('import');
+    try {
+      const parsed = JSON.parse(jsonText);
+      const res = await fetch('/api/roster', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(parsed),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || '导入失败');
+      setRoster(data.roster.employees ?? []);
+      setGachaMode(null);
+      showToast(`已导入 SSR 员工：${data.employee.codename}`, 'ok');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'JSON 格式无效', 'err');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleDeleteEmployee = async (id: string) => {
+    const res = await fetch(`/api/roster?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+    const data = await res.json();
+    if (!res.ok) {
+      showToast(data.error || '删除失败', 'err');
+      return;
+    }
+    setRoster(data.roster.employees ?? []);
+    setGachaMode(null);
+    showToast('已从 SSR 员工库移除', 'info');
+  };
+
+  return (
+    <div className="h-screen flex flex-col bg-[#0B0F17] text-slate-100 overflow-hidden">
+      {/* Top IDE Status Bar */}
+      <header className="h-11 shrink-0 px-4 border-b border-slate-800/90 bg-[#0A0E16] flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-2">
+            <div className="w-6 h-6 rounded-md bg-gradient-to-br from-amber-400/30 to-sky-500/30 border border-amber-400/40 flex items-center justify-center">
+              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+            </div>
+            <span className="font-mono font-bold text-sm tracking-tight text-slate-100">
+              FateOps
+            </span>
+            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">
+              v0.2
+            </span>
+          </div>
+          <span className="hidden md:inline text-xs text-slate-500 truncate">
+            盲盒招人，不行就裁，赢家升星
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {activeTaskId === 'task_000_demo' && (
+            <>
+              <button
+                onClick={() => handleDemoAction('load')}
+                disabled={busyAction === 'demo-load'}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-[11px] font-medium text-emerald-200 transition-colors disabled:opacity-50"
+              >
+                <PlayCircle className="w-3.5 h-3.5" />
+                {busyAction === 'demo-load' ? '载入中…' : '载入演练回放'}
+              </button>
+              {(taskDetail?.meta.slots.length ?? 0) > 0 || taskDetail?.report ? (
+                <button
+                  onClick={() => handleDemoAction('reset')}
+                  disabled={busyAction === 'demo-reset'}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-[11px] text-slate-300 transition-colors disabled:opacity-50"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  重置 Demo
+                </button>
+              ) : null}
+            </>
+          )}
+
+          {engineStatus?.hasByok ? (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-[11px] font-mono text-emerald-300">
+              <Zap className="w-3 h-3" />
+              BYOM API Mode
+              {engineStatus.providerCount > 0 ? ` · ${engineStatus.providerCount} Provider` : ''}
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-500/15 border border-sky-500/35 text-[11px] font-mono text-sky-300">
+              <Radio className="w-3 h-3 animate-pulse" />
+              App-Bridge (Any AI · $0)
+            </span>
+          )}
+
+          <button
+            onClick={() => setAgentsDrawerOpen(true)}
+            title="配置多个 OpenAI 兼容 Provider 实现混编赛马"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-[11px] font-mono text-slate-200 transition-colors"
+          >
+            <Settings className="w-3 h-3 text-sky-300" />
+            Agents
+            {providers.length > 0 && (
+              <span className="px-1 rounded bg-emerald-500/20 text-emerald-300 text-[9px]">
+                {providers.length}
+              </span>
+            )}
+          </button>
+
+          <button
+            onClick={handleManualSync}
+            title="立即扫描本地 workspaces/ 目录"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-[11px] font-mono text-slate-300 transition-colors"
+          >
+            <RefreshCw className="w-3 h-3" />
+            刷新
+          </button>
+        </div>
+      </header>
+
+      {/* Orca-Style 3-Pane Console */}
+      <div className="flex-1 min-h-0 flex overflow-hidden">
+        <LeftSidebar
+          tasks={tasks}
+          initialLoading={initialLoading}
+          activeTaskId={activeTaskId}
+          activeMeta={taskDetail?.meta ?? null}
+          report={taskDetail?.report ?? null}
+          selectedSlotId={selectedSlotId}
+          roster={roster}
+          traits={traits}
+          shatteringSlotId={shatteringSlotId}
+          rerollingSlotId={rerollingSlotId}
+          onSelectTask={handleSelectTask}
+          onOpenNewTask={() => setNewTaskOpen(true)}
+          onSelectSlot={(slotId) => {
+            setSelectedSlotId(slotId);
+            if (activeTab === 'final' || activeTab === 'brief') setActiveTab('single');
+          }}
+          onOpenRecruit={handleOpenRecruit}
+          onRerollMetaphysics={(slotId) => handleRerollMetaphysics(slotId)}
+          onInspectEmployee={(emp) => {
+            setInspectedEmployee(emp);
+            setGachaMode('inspect');
+          }}
+          onOpenImportRoster={() => setGachaMode('import')}
+          onCopyText={copyText}
+          handoffCommands={taskDetail?.dispatchCommands.handoffByFile ?? {}}
+        />
+
+        <CenterWorkbench
+          task={taskDetail}
+          engineStatus={engineStatus}
+          providers={providers}
+          traits={traits}
+          selectedSlotId={selectedSlotId}
+          activeTab={activeTab}
+          busyAction={busyAction}
+          onChangeTab={setActiveTab}
+          onSelectSlot={setSelectedSlotId}
+          onCopyText={copyText}
+          onRunBridgeDispatch={handleRunBridgeDispatch}
+          onRunByokRace={handleRunByokRace}
+          onOpenRecruit={handleOpenRecruit}
+          onDemoLoad={() => handleDemoAction('load')}
+          onUpdateSlotProvider={handleUpdateSlotProvider}
+          onPromoteMerged={handlePromote}
+        />
+
+        <RightRefereePanel
+          task={taskDetail}
+          engineStatus={engineStatus}
+          traits={traits}
+          selectedSlotId={selectedSlotId}
+          busyAction={busyAction}
+          onJudgeBridge={handleJudgeBridge}
+          onJudgeByok={handleJudgeByok}
+          onPromote={handlePromote}
+          onFireConfirm={handleFireConfirm}
+          onCopyText={copyText}
+        />
+      </div>
+
+      {/* Modals */}
+      <NewTaskModal
+        open={newTaskOpen}
+        busy={busyAction === 'create-task'}
+        traits={traits}
+        onClose={() => setNewTaskOpen(false)}
+        onSubmit={handleCreateTask}
+      />
+
+      <GachaCardModal
+        mode={gachaMode}
+        slotCount={taskDetail?.meta.slotCount ?? 3}
+        recommendedMbti={taskDetail?.meta.recommendedMbti}
+        traits={traits}
+        roster={roster}
+        providers={providers}
+        busy={busyAction === 'recruit' || busyAction === 'import'}
+        rerollingSlotId={rerollingSlotId}
+        revealedSlots={revealedSlots}
+        revealedDispatchCommand={revealedDispatchCommand}
+        inspectedEmployee={inspectedEmployee}
+        onClose={() => setGachaMode(null)}
+        onRecruit={handleRecruit}
+        onRerollMetaphysics={handleRerollMetaphysics}
+        onImportJson={handleImportRosterJson}
+        onDeleteEmployee={handleDeleteEmployee}
+        onCopyText={copyText}
+      />
+
+      <AgentsDrawer
+        open={agentsDrawerOpen}
+        providers={providers}
+        onClose={() => setAgentsDrawerOpen(false)}
+        onProvidersChanged={(nextProviders, nextStatus) => {
+          setProviders(nextProviders);
+          if (nextStatus) setEngineStatus(nextStatus as EngineStatus);
+        }}
+        onNotify={showToast}
+      />
+
+      {/* Toast Notification */}
+      {toast && (
+        <div
+          className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-lg border text-xs font-medium shadow-xl backdrop-blur-md transition-all ${
+            toast.kind === 'err'
+              ? 'bg-rose-950/90 border-rose-500/50 text-rose-200'
+              : toast.kind === 'info'
+                ? 'bg-slate-900/95 border-slate-600 text-slate-200'
+                : 'bg-emerald-950/90 border-emerald-500/50 text-emerald-200'
+          }`}
+        >
+          {toast.msg}
+        </div>
+      )}
+    </div>
+  );
+}
