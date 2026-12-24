@@ -1,15 +1,20 @@
 'use client';
 
 import {
+  Check,
   CheckCircle2,
+  ClipboardCopy,
   FlaskConical,
   Loader2,
   PlayCircle,
+  RefreshCw,
   ShieldAlert,
+  Sprout,
   Trophy,
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import type { GardenerRetroReport } from '@/lib/gardener-retro';
 import type { ArenaBenchmarkCase, ArenaRunRecord } from '@/lib/types';
 
 interface ArenaModalProps {
@@ -21,9 +26,12 @@ interface ArenaModalProps {
 export function ArenaModal({ open, onClose, onLaunchCase }: ArenaModalProps) {
   const [cases, setCases] = useState<ArenaBenchmarkCase[]>([]);
   const [leaderboard, setLeaderboard] = useState<ArenaRunRecord[]>([]);
+  const [retro, setRetro] = useState<GardenerRetroReport | null>(null);
+  const [retroLoading, setRetroLoading] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [selectedCaseId, setSelectedCaseId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'cases' | 'leaderboard'>('cases');
+  const [activeTab, setActiveTab] = useState<'cases' | 'leaderboard' | 'retro'>('cases');
   const [launchingId, setLaunchingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -45,9 +53,25 @@ export function ArenaModal({ open, onClose, onLaunchCase }: ArenaModalProps) {
     }
   }, []);
 
+  const loadRetro = useCallback(async () => {
+    setRetroLoading(true);
+    try {
+      const res = await fetch('/api/retro?maxRules=5', { cache: 'no-store' });
+      const data = await res.json();
+      if (res.ok) setRetro(data as GardenerRetroReport);
+    } catch {
+      // ignore
+    } finally {
+      setRetroLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
-    if (open) void loadArena();
-  }, [open, loadArena]);
+    if (open) {
+      void loadArena();
+      void loadRetro();
+    }
+  }, [open, loadArena, loadRetro]);
 
   if (!open) return null;
 
@@ -63,6 +87,16 @@ export function ArenaModal({ open, onClose, onLaunchCase }: ArenaModalProps) {
     }
   };
 
+  const handleCopy = async (id: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // fallback ignored
+    }
+    setCopiedId(id);
+    window.setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1800);
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
       <div className="w-full max-w-4xl max-h-[86vh] flex flex-col rounded-xl border border-slate-700/90 bg-[#0D131F] shadow-2xl overflow-hidden">
@@ -74,10 +108,10 @@ export function ArenaModal({ open, onClose, onLaunchCase }: ArenaModalProps) {
             </div>
             <div>
               <h2 className="text-sm font-semibold text-slate-100">
-                Public Benchmark Arena
+                Public Benchmark Arena & Gardener Retro
               </h2>
               <p className="text-[11px] text-slate-400">
-                可复现盲测基准 · 自动开启 Blind Mode · 本地 SSR 排行榜
+                可复现盲测基准 · 本地 SSR 排行榜 · 一键园丁复盘提炼规则
               </p>
             </div>
           </div>
@@ -104,6 +138,17 @@ export function ArenaModal({ open, onClose, onLaunchCase }: ArenaModalProps) {
               >
                 本地榜单 ({leaderboard.length})
               </button>
+              <button
+                onClick={() => setActiveTab('retro')}
+                className={`px-2.5 py-1 rounded-md transition-colors inline-flex items-center gap-1 ${
+                  activeTab === 'retro'
+                    ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-500/30'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Sprout className="w-3 h-3" />
+                园丁复盘 ({retro?.candidates.length ?? 0})
+              </button>
             </div>
 
             <button
@@ -118,12 +163,12 @@ export function ArenaModal({ open, onClose, onLaunchCase }: ArenaModalProps) {
 
         {/* Body */}
         <div className="flex-1 min-h-0 overflow-y-auto p-5">
-          {loading ? (
+          {loading && activeTab !== 'retro' ? (
             <div className="flex items-center justify-center gap-2 py-16 text-xs text-slate-400">
               <Loader2 className="w-4 h-4 animate-spin text-sky-400" />
               正在加载 Arena 基准与榜单…
             </div>
-          ) : error ? (
+          ) : error && activeTab !== 'retro' ? (
             <div className="rounded-lg border border-rose-500/40 bg-rose-950/30 p-4 text-xs text-rose-200">
               {error}
             </div>
@@ -243,7 +288,7 @@ export function ArenaModal({ open, onClose, onLaunchCase }: ArenaModalProps) {
                 )}
               </div>
             </div>
-          ) : (
+          ) : activeTab === 'leaderboard' ? (
             <div className="space-y-3">
               {leaderboard.length === 0 ? (
                 <div className="text-xs text-slate-500 border border-dashed border-slate-800 rounded-lg py-14 text-center">
@@ -291,6 +336,96 @@ export function ArenaModal({ open, onClose, onLaunchCase }: ArenaModalProps) {
                       ))}
                     </tbody>
                   </table>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-xs text-slate-400 font-mono">
+                  {retro
+                    ? `已扫描 ${retro.scannedTasks} 个工作区 · ${retro.scannedHandoffs} 份裁员交接单 · ${retro.scannedFeedbackFiles} 份修订反馈`
+                    : '扫描本地 handoffs/ 与 subtasks/*/feedback.json 提炼高频避坑规则'}
+                </div>
+                <div className="flex items-center gap-2">
+                  {retro && retro.candidates.length > 0 && (
+                    <button
+                      onClick={() =>
+                        void handleCopy(
+                          'all',
+                          retro.candidates.map((c) => `- ${c.rule}`).join('\n')
+                        )
+                      }
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-[11px] font-mono text-emerald-200"
+                    >
+                      {copiedId === 'all' ? (
+                        <Check className="w-3 h-3" />
+                      ) : (
+                        <ClipboardCopy className="w-3 h-3" />
+                      )}
+                      {copiedId === 'all' ? '已复制全部' : '复制全部规则'}
+                    </button>
+                  )}
+                  <button
+                    onClick={() => void loadRetro()}
+                    disabled={retroLoading}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-mono text-slate-200 disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-3 h-3 ${retroLoading ? 'animate-spin' : ''}`} />
+                    重新扫描
+                  </button>
+                </div>
+              </div>
+
+              {retroLoading ? (
+                <div className="flex items-center justify-center gap-2 py-12 text-xs text-slate-400">
+                  <Loader2 className="w-4 h-4 animate-spin text-emerald-400" />
+                  正在聚合高频避坑与保留规则…
+                </div>
+              ) : !retro || retro.candidates.length === 0 ? (
+                <div className="text-xs text-slate-500 border border-dashed border-slate-800 rounded-lg py-12 text-center">
+                  本地工作区暂无可提炼的裁员交接单或修订反馈记录。
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {retro.candidates.map((item) => (
+                    <div
+                      key={item.id}
+                      className="rounded-lg border border-slate-800 bg-slate-900/50 p-3 flex items-start justify-between gap-3"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+                          <span
+                            className={`px-1.5 py-0.5 rounded border ${
+                              item.category === 'preserved_claim'
+                                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                                : item.category === 'revision_feedback'
+                                  ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
+                                  : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                            }`}
+                          >
+                            {item.category}
+                          </span>
+                          <span className="text-slate-400">频次 ×{item.frequency}</span>
+                          <span className="text-slate-500 truncate max-w-md">
+                            来源: {item.sources.join(', ')}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-200 leading-relaxed">{item.rule}</p>
+                      </div>
+                      <button
+                        onClick={() => void handleCopy(item.id, `- ${item.rule}`)}
+                        className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono text-slate-300"
+                      >
+                        {copiedId === item.id ? (
+                          <Check className="w-3 h-3 text-emerald-400" />
+                        ) : (
+                          <ClipboardCopy className="w-3 h-3" />
+                        )}
+                        {copiedId === item.id ? '已复制' : '复制'}
+                      </button>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>

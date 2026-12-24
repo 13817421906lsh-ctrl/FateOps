@@ -196,6 +196,14 @@ export interface FiredRecord {
   firedAt: string;
 }
 
+export interface GateResult {
+  command: string;
+  exitCode: number;
+  passed: boolean;
+  outputSnippet: string;
+  checkedAt: string;
+}
+
 export interface TaskMeta {
   id: string;
   title: string;
@@ -218,6 +226,9 @@ export interface TaskMeta {
   promoteDispatchFile?: string;
   skillIds?: string[];
   anonymizeForReferee?: boolean;
+  gateCommand?: string;
+  regressionGuard?: string;
+  gateResult?: GateResult;
 }
 
 export interface RefereeCheck {
@@ -249,6 +260,7 @@ export type RecommendedAction = 'synthesize_directly' | 'fire_and_retry';
 export interface RefereeReport {
   recommendedAction?: RecommendedAction;
   preservedClaims?: string[];
+  gateResult?: GateResult;
   generatedAt: string;
   evaluations: RefereeEvaluation[];
   consensusPoints: string[];

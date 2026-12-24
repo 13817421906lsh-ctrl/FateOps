@@ -3,8 +3,10 @@ import path from 'path';
 import { NextRequest, NextResponse } from 'next/server';
 import { writeRefereeJudgeDispatch } from '@/lib/bridge-engine';
 import { ensureTaskMeta, getTaskDir, saveTaskMeta, scanSkillRoster, anonymizeSkillText, syncTaskFromDisk } from '@/lib/fs-store';
+import { runMechanicalGate } from '@/lib/gate-runner';
 import { isByokConfigured } from '@/lib/llm-client';
 import { runBlindJudgeByok } from '@/lib/referee-engine';
+import type { GateResult, RefereeReport } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,7 +16,11 @@ export async function POST(
 ) {
   try {
     const { id } = await context.params;
-    const body = (await req.json().catch(() => ({}))) as { mode?: 'bridge' | 'byok' };
+    const body = (await req.json().catch(() => ({}))) as {
+      mode?: 'bridge' | 'byok';
+      gateCommand?: string;
+      gateResult?: GateResult;
+    };
 
     const taskDir = getTaskDir(id);
     const meta = ensureTaskMeta(id);
@@ -26,6 +32,59 @@ export async function POST(
         { error: '当前尚无任何已落盘的工位方案（agents/*.md），请先完成派工。' },
         { status: 400 }
       );
+    }
+
+    // Harness-First Mechanical Gate before LLM judging
+    let gateResult: GateResult | undefined = body.gateResult;
+    const effectiveGateCommand = (body.gateCommand ?? meta.gateCommand ?? '').trim();
+    if (!gateResult && effectiveGateCommand) {
+      gateResult = await runMechanicalGate(effectiveGateCommand, { cwd: process.cwd() });
+    }
+
+    if (gateResult) {
+      meta.gateResult = gateResult;
+      if (!gateResult.passed) {
+        const failedReport: RefereeReport = {
+          recommendedAction: 'fire_and_retry',
+          preservedClaims: [],
+          gateResult,
+          generatedAt: new Date().toISOString(),
+          evaluations: Object.keys(currentDetail.slotOutputs).map((slotId) => ({
+            slotId,
+            passedCount: 0,
+            totalCount: Math.max(1, meta.rubric.length),
+            verdict: 'RECOMMEND_FIRE',
+            checks: meta.rubric.map((r) => ({
+              rubricId: r.id,
+              pass: false,
+              note: `机械门禁未通过（exit=${gateResult.exitCode}），已短路跳过 LLM 裁判以节省 Token。`,
+            })),
+            fatalFlaws: [
+              `Mechanical Gate Failed: \`${gateResult.command}\` (exit=${gateResult.exitCode})`,
+              gateResult.outputSnippet || '(无输出)',
+            ],
+            standoutInsight: '请先修复机械门禁报错后重新提交评审。',
+          })),
+          consensusPoints: [],
+          divergenceMatrix: [],
+        };
+
+        fs.writeFileSync(
+          path.join(taskDir, 'referee_report.json'),
+          `${JSON.stringify(failedReport, null, 2)}\n`,
+          'utf-8'
+        );
+        meta.status = 'judged';
+        saveTaskMeta(id, meta);
+
+        const detail = syncTaskFromDisk(id);
+        return NextResponse.json({
+          mode: 'gate_short_circuit',
+          gateResult,
+          report: failedReport,
+          task: detail,
+        });
+      }
     }
 
     let judgedOutputs = currentDetail.slotOutputs;
@@ -60,6 +119,7 @@ export async function POST(
       const detail = syncTaskFromDisk(id);
       return NextResponse.json({
         mode: 'bridge',
+        gateResult,
         dispatchFile,
         dispatchCommand,
         task: detail,
@@ -67,6 +127,9 @@ export async function POST(
     }
 
     const report = await runBlindJudgeByok(currentDetail.briefContent, judgedOutputs, meta.rubric);
+    if (gateResult) {
+      report.gateResult = gateResult;
+    }
     fs.writeFileSync(
       path.join(taskDir, 'referee_report.json'),
       `${JSON.stringify(report, null, 2)}\n`,
@@ -79,6 +142,7 @@ export async function POST(
     const detail = syncTaskFromDisk(id);
     return NextResponse.json({
       mode: 'byok',
+      gateResult,
       report,
       dispatchFile,
       dispatchCommand,

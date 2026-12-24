@@ -2,30 +2,36 @@
 
 ![FateOps Demo](./docs/demo.gif)
 
-**Personality-Driven Multi-Agent Orchestration**  
-*Choose the Skeleton. Roll the Wildcards. Fire on Failure. Promote the Survivors.*  
-**先选 MBTI 骨架，再抽玄学命盘，不行就裁，赢家升星——性格驱动的多智能体并发调度台。**
+**Personality-Driven Multi-Agent Orchestration & Verifiable AI Talent Exchange Foundation**  
+*Choose the Skeleton. Roll the Wildcards. Gate with Tests. Fire on Failure. Promote the Survivors.*  
+**先选 MBTI 骨架，再抽玄学命盘，门禁前置验证，不行就裁，赢家升星——性格驱动的多智能体并发调度台。**
 
-[Quick Start](#quick-start-zero-database--zero-api-required) · [Roadmap 演进路线](./ROADMAP.md) · [Community Roster 开放员工卡](./community-roster/README.md) · [Demo 回放](#15-秒零配置体验-demo-回放)
+[Quick Start](#quick-start-zero-database--zero-api-required) · [Feature Map 功能地图](./docs/feature-map.md) · [Roadmap 演进路线](./ROADMAP.md) · [Community Roster 开放员工卡](./community-roster/README.md) · [Demo 回放](#15-秒零配置体验-demo-回放)
 
 ---
 
-## Why FateOps?
+## Why FateOps? (v0.4.x Highlights)
 
-Running the same LLM three times in a group chat only produces three polite, homogenized essays. **FateOps** combines **Orca-style isolated parallel execution** with a **Layered Personality Engine** and **Darwinian HR Mechanics**:
+Running the same LLM three times in a group chat only produces three polite, homogenized essays. **FateOps** combines **isolated parallel execution**, a **Layered Personality Engine**, **Harness-First Verification Gates**, and **Darwinian HR Mechanics**:
 
 - **🧱 70% User-Selected MBTI + 30% Metaphysics Blind-Box**:
-  - **16 MBTI Skeletons** chosen deliberately (or applied via **5 Golden Racing Presets**), with Jungian dominant functions, blind spots, checklists, and strict anti-patterns.
-  - **5-Planet Astrology** (Sun / Moon / Rising / Mercury / Mars × 12 signs = 60 distinct behavioral facets).
-  - **4-Layer Traditional Bazi** (10 Heavenly Stems + 12 Earthly Branches + 10 Gods + 5 Strength patterns).
-  - **3-Mode Blood Type Matrix** (Normal / Stress-Handoff / Debate) + **5 Conflict Arbitration Rules** + **9 Hidden SR/SSR Synergies**.
-  - **Single-Slot Reroll (`重掷玄学`)**: Keep your chosen MBTI and re-roll metaphysics until you hit a dream `SR` / `SSR` synergy!
-- **🔌 Dual-Mode Zero-Cost Execution**:
-  - **App-Bridge Mode (Default · \$0 API Cost)**: Compiles isolated dispatch prompts (`dispatch/`) for **any AI app** (Claude Code / Cursor / Codex / Gemini / ChatGPT / web chat) and auto-watches `agents/` every 3s for real-time updates.
-  - **BYOM API Mode (Multi-Provider Mixing)**: Click **`⚙️ Agents`** in the top bar to add multiple OpenAI-compatible providers (OpenAI / DeepSeek / Gemini / local Ollama, stored privately in `config/providers.local.json`) or use `.env.local`. Assign different models to different slots for Orca-style mixed racing via `Promise.allSettled()`.
-- **🔒 "Shared Read, Isolated Write" Sandboxes**: Each employee writes strictly to its own file (`workspaces/task_xxx/agents/slot_n_<MBTI>.md`), completely eliminating groupthink.
-- **⚖️ Zero-Flattery Objective Referee & Multi-Slot Merge Editor**: Generates a hard Pass/Fail **Rubric** *before* agents run, renders a **Consensus (Green) vs. Divergence (Red) Diff**, and lets you cherry-pick sections across slots inside **Final Merged** before saving and promoting.
-- **🔥 Fire & Handoff / ⭐ Promote & Star-Up**: One click on `[FIRE]` wipes polluted context and writes a 3-sentence **Firing Handoff (`handoffs/fired_xx.md`)** (with optional replacement MBTI selection); `[PROMOTE]` levels up winners (`1★ → 5★ SSR`) with distilled Few-Shot memories and exportable `.json` Employee Cards.
+  - **16 MBTI Skeletons** (6 in Community Lite, full 16 in Pro) with Jungian dominant functions, blind spots, checklists, and anti-patterns.
+  - **5-Planet Astrology** + **4-Layer Traditional Bazi** + **3-Mode Blood Type Matrix** + **Hidden SR/SSR Synergies** + single-slot `重掷玄学`.
+- **🔌 Universal Executors (App-Bridge · BYOM API · Local CLI · Webhook)**:
+  - **App-Bridge Mode (Default · \$0 API Cost)**: Compiles isolated dispatch prompts (`dispatch/`) for any AI app (Claude Code / Cursor / Codex / Gemini / ChatGPT) and auto-watches `agents/` every 3s.
+  - **BYOM API + Local CLI + Webhook (`⚙️ Agents`)**: Mix OpenAI-compatible APIs, local CLI tools (`stdin` or `{{prompt_file}}`, `shell: false`), and HMAC-signed webhooks (`X-FateOps-Signature`) per slot, with built-in **Probe** connectivity checks.
+- **🧩 Native `SKILL.md` Mounting & Blind Mode (v0.2.5)**:
+  - Mount full local skill directories (`roster/skills/<folder>`) with intact `SKILL.md` and budgeted `references/`.
+  - **Blind Mode** masks real skill/author names to neutral aliases (`Skill-A`, `Skill-B`) before reaching the referee.
+- **🕸️ Orca Coordinator DAG + `git worktree` Sandboxes (v0.3.0)**:
+  - Switch between **Same-Task Race** and **Coordinator DAG (`orchestrate`)** in `NewTaskModal`: Kahn acyclic validation (`1..12` nodes), direct-upstream `12,000`-char injection with `summary.md` fallback, downstream `stale` cascade, and serialized `plan.json` locking.
+  - Isolate per-slot code edits in `.worktrees/<taskId>/<slotId>` with scoped `-c safe.directory=<path>`, `.patch` export, `git apply --check`, and clean teardown.
+- **📦 Portable Agent Bundles & Public Benchmark Arena (v0.4.0)**:
+  - **Portable Agent Bundle Spec (`roster/bundles/`)**: Strictly separates read-only expert `blueprint/` (verified by deterministic SHA-256 fingerprint) from client-scoped `workspaces/<clientScopeId>/company_memory.md`, supporting instant offboarding amnesia (`purge_memory`).
+  - **Public Benchmark Arena (`ArenaModal`)**: Reproducible blind-test benchmarks (`arena/cases/cloud_ai_sec_01.json`) with binary Rubric checks, red-herring false-positive traps, baseline net-gain calculation, and verifiable local leaderboards.
+- **⚖️ Harness-First Mechanical Gate, Anti-Goodhart Referee & Gardener Retro (v0.4.5)**:
+  - Optional pre-judge **Mechanical Gate (`gateCommand`)** runs deterministic checks before LLM judging, short-circuiting on failure to save tokens.
+  - **Anti-Goodhart Referee** (`recommendedAction`: `synthesize_directly` vs. `fire_and_retry`) preserves verified `preservedClaims` in firing handoffs; **One-Click Gardener Retro** distills recurring pitfalls across handoffs & revision feedback.
 
 ---
 
@@ -33,20 +39,18 @@ Running the same LLM three times in a group chat only produces three polite, hom
 
 ```mermaid
 flowchart LR
-    U["User Task + MBTI Selection / Preset"] --> R1["Objective Referee: Rubric"]
-    R1 --> B["brief.md (Shared Read)"]
-    B --> D["dispatch/ Prompt Compiler (App-Bridge / BYOK)"]
-    D --> S1["Slot 1: INTJ + Natal Chart + Bazi + Blood"]
-    D --> S2["Slot 2: ISTJ + Natal Chart + Bazi + Blood"]
-    D --> S3["Slot 3: ENTP + Natal Chart + Bazi + Blood"]
-    S1 --> A1["agents/slot_1_INTJ.md"]
-    S2 --> A2["agents/slot_2_ISTJ.md"]
-    S3 --> A3["agents/slot_3_ENTP.md"]
-    A1 & A2 & A3 --> R2["Objective Referee: Pass/Fail & Diff"]
+    U["Task Brief (3-Field Harness / Arena Case)"] --> M{"Mode: Race or Orca DAG"}
+    M -->|Race| D["dispatch/ Prompt Compiler + Skill / Bundle Mount"]
+    M -->|Orchestrate| DAG["Kahn DAG Scheduler + Worktree Sandbox"]
+    D --> E["Universal Executors (Bridge / API / Local CLI / Webhook)"]
+    DAG --> E
+    E --> G["Mechanical Gate (gateCommand)"]
+    G -->|Fail| HO["Fast Self-Fix / 3-Sentence Handoff"]
+    G -->|Pass| R2["Blind Anti-Goodhart Referee: Pass/Fail & Diff"]
     R2 --> DG{"Human Decision Gate"}
     DG -->|Promote / Merge| SSR["final_merged.md + Star-Up & Few-Shot Memory"]
-    DG -->|Fire| HO["3-Sentence handoffs/fired_xx.md"]
-    HO -.->|Replacement Recruit| S2
+    DG -->|Fire| HO
+    HO -.->|Gardener Retro| U
 ```
 
 ---
@@ -67,13 +71,14 @@ npm run dev
 3. FateOps instantly loads 3 stylized isolated agent outputs (`INTJ` `4/4` / `ISTJ` `3/4` / `ENFP` `2/4`) plus a real `referee_report.json` with green **Consensus** and red **Divergence Matrix**—try rerolling metaphysics, cherry-picking sections in **最终采纳**, promoting an employee to the **SSR 金牌员工库**, or firing `slot_3`!
 4. Click **「重置 Demo」** anytime to restore `task_000_demo` to its clean starting state.
 
-### Optional: BYOM API Mode (Multi-Provider)
+### Optional: BYOM API, Local CLI & Webhook Executors
 
-Click **`⚙️ Agents`** in the top bar to add/edit OpenAI-compatible providers (saved locally to gitignored `config/providers.local.json`), or copy `.env.example` / `config/env.template.txt` to `.env.local`. You can assign **App-Bridge** or any configured provider **per slot** for mixed-model racing.
+Click **`⚙️ Agents`** in the top bar to configure OpenAI-compatible APIs, Local CLI executors, or HMAC-signed Webhooks (saved locally to gitignored `config/providers.local.json`), or copy `.env.example` / `config/env.template.txt` to `.env.local`.
 
-### Tests & Build
+### Verification Gate, Tests & Build
 
 ```bash
+npm run gate   # One-command repo hygiene + npm test + npx tsc --noEmit
 npm test       # Zero-dependency unit tests via tsc + Node built-in node:test
 npm run build  # Production build (uses scripts/next-runner.mjs)
 ```
@@ -82,7 +87,7 @@ npm run build  # Production build (uses scripts/next-runner.mjs)
 
 ## Contributing Traits & SSR Cards / 社区共创
 
-`config/traits_db.json` is 100% decoupled from application code. Open a PR to add new hidden **SR/SSR Synergies**, refine **Task Presets**, or share your battle-tested **5★ SSR Employee Cards** (`.json`).
+`config/traits_db.json` is 100% decoupled from application code. Open a PR to add new hidden **SR/SSR Synergies**, refine **Task Presets**, contribute public **Arena** cases under `arena/cases/`, or share battle-tested **5★ SSR Employee Cards** (`.json`). See [`./docs/feature-map.md`](./docs/feature-map.md) for all 5 user workflows and verification criteria.
 
 ## Community Lite vs. Pro Edition
 
@@ -97,7 +102,7 @@ The public open-core repository ships with the **Community Lite** personality da
 | **Conflict Rules** | Core 2 rules | Full 5 arbitration rules |
 | **Hidden SR/SSR Synergies** | 2 (`syn_01` 铁血手术刀, `syn_02` 量子杠精) | Full 9 Synergies |
 | **Golden Racing Presets** | 2 (`preset_risk_audit`, `preset_invest_decision`) | Full 5 Golden Presets |
-| **Console, Dual-Mode & Merge Editor** | Full Feature Parity | Full Feature Parity + Phase 2/3 Arena & Blind Relay |
+| **Console, DAG, Worktree, Bundles & Arena** | Full Feature Parity | Full Feature Parity + Phase 3 Commercial Relay |
 
 ## Dual License / 双重授权协议
 

@@ -167,6 +167,8 @@ export default function FateOpsConsolePage() {
     customRubric: string;
     skillIds?: string[];
     anonymizeForReferee?: boolean;
+    gateCommand?: string;
+    regressionGuard?: string;
   }) => {
     setBusyAction('create-task');
     try {

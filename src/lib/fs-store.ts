@@ -193,6 +193,8 @@ export function createTaskWorkspace(params: {
   presetId?: string;
   presetName?: string;
   recommendedMbti?: string[];
+  gateCommand?: string;
+  regressionGuard?: string;
 }): TaskMeta {
   const taskId = generateNextTaskId();
   const taskDir = getTaskDir(taskId);
@@ -223,6 +225,8 @@ export function createTaskWorkspace(params: {
     slots: [],
     firedHistory: [],
     rubricDispatchFile: dispatchFile,
+    ...(params.gateCommand?.trim() ? { gateCommand: params.gateCommand.trim() } : {}),
+    ...(params.regressionGuard?.trim() ? { regressionGuard: params.regressionGuard.trim() } : {}),
   };
 
   saveTaskMeta(taskId, meta);

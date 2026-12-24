@@ -8,7 +8,8 @@
     "build": "node scripts/next-runner.mjs build",
     "start": "node scripts/next-runner.mjs start",
     "lint": "next lint",
-    "test": "node scripts/run-tests.mjs"
+    "test": "node scripts/run-tests.mjs",
+    "gate": "node scripts/gate-check.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.511.0",

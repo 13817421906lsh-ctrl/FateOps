@@ -27,6 +27,8 @@ export async function POST(req: NextRequest) {
       customRubric?: string[] | string;
       skillIds?: string[];
       anonymizeForReferee?: boolean;
+      gateCommand?: string;
+      regressionGuard?: string;
     };
 
     const title = (body.title ?? '').trim();
@@ -68,6 +70,8 @@ export async function POST(req: NextRequest) {
       presetId,
       presetName,
       recommendedMbti,
+      gateCommand: typeof body.gateCommand === 'string' ? body.gateCommand.trim() : undefined,
+      regressionGuard: typeof body.regressionGuard === 'string' ? body.regressionGuard.trim() : undefined,
     });
 
     const known = new Set(scanSkillRoster().map((b) => b.id));
