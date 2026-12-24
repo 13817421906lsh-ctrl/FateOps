@@ -34,6 +34,13 @@ tsconfig.tsbuildinfo
 # Isolated git worktree sandboxes (v0.3b)
 .worktrees/
 
+# Portable Agent Bundles (v0.4.0, keep .gitkeep only)
+/roster/bundles/*/
+!/roster/bundles/.gitkeep
+
+# Local Arena leaderboard run records (v0.4.0)
+/arena/results.local.json
+
 # Logs & OS
 npm-debug.log*
 .DS_Store

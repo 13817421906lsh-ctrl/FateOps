@@ -504,3 +504,75 @@ export interface OrchestrationPlan {
   subtasks: SubtaskNode[];
   finalOutputReady?: boolean;
 }
+
+// v0.4.0 — Portable Agent Bundle Spec (Blueprint vs. Company Memory Separation)
+export interface AgentBundleManifest {
+  schemaVersion: '1.0';
+  id: string;
+  version: string;
+  authorAlias: string;
+  license: string;
+  cognitiveTags: string[];
+  entrypointSkill: string;
+  checksumSha256: string;
+  displayName?: string;
+  description?: string;
+  updatedAt?: string;
+}
+
+export interface AgentBundleSummary {
+  manifest: AgentBundleManifest;
+  bundleDir: string;
+  computedChecksumSha256: string;
+  checksumValid: boolean;
+  clientScopes: string[];
+  referenceCount: number;
+  valid: boolean;
+  error?: string;
+}
+
+// v0.4.0 — Public Benchmark Arena Foundation
+export interface ArenaRubricCheck {
+  id: string;
+  criterion: string;
+  checkType: 'binary' | 'red_herring';
+  weight?: number;
+  module?: string;
+}
+
+export interface ArenaBenchmarkCase {
+  id: string;
+  version: string;
+  title: string;
+  domain: string;
+  difficulty: 'medium' | 'hard' | 'expert';
+  briefText: string;
+  recommendedMbti?: string[];
+  baselinePassRate: number;
+  rubricChecks: ArenaRubricCheck[];
+  redHerringIds: string[];
+  tags?: string[];
+}
+
+export interface ArenaRubricResultInput {
+  id: string;
+  passed: boolean;
+  note?: string;
+}
+
+export interface ArenaRunRecord {
+  runId: string;
+  caseId: string;
+  caseVersion: string;
+  agentAlias: string;
+  taskId?: string;
+  modelLabel?: string;
+  passedCount: number;
+  totalChecks: number;
+  falsePositiveCount: number;
+  passRate: number;
+  netGainVsBaseline: number;
+  blindMode: boolean;
+  resultHash: string;
+  recordedAt: string;
+}

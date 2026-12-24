@@ -11,6 +11,7 @@ import {
   RefreshCw,
   Sparkles,
   Star,
+  Trophy,
   Upload,
   XCircle,
 } from 'lucide-react';
@@ -37,6 +38,7 @@ interface LeftSidebarProps {
   rerollingSlotId: string | null;
   onSelectTask: (id: string) => void;
   onOpenNewTask: () => void;
+  onOpenArena?: () => void;
   onSelectSlot: (slotId: string) => void;
   onOpenRecruit: () => void;
   onRerollMetaphysics: (slotId: string) => void;
@@ -114,6 +116,7 @@ export function LeftSidebar({
   rerollingSlotId,
   onSelectTask,
   onOpenNewTask,
+  onOpenArena,
   onSelectSlot,
   onOpenRecruit,
   onRerollMetaphysics,
@@ -147,18 +150,30 @@ export function LeftSidebar({
     <aside className="w-[276px] shrink-0 flex flex-col border-r border-slate-800/90 bg-[#0E1420] select-none overflow-hidden">
       {/* Top: Tasks Tree */}
       <div className="p-3 border-b border-slate-800/80">
-        <div className="flex items-center justify-between mb-2">
+        <div className="flex items-center justify-between gap-1.5 mb-2">
           <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-slate-400">
             <FolderGit2 className="w-3.5 h-3.5 text-sky-400" />
             <span>任务工作区</span>
           </div>
-          <button
-            onClick={onOpenNewTask}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-[11px] font-medium text-sky-300 transition-colors"
-          >
-            <Plus className="w-3 h-3" />
-            新建任务
-          </button>
+          <div className="flex items-center gap-1">
+            {onOpenArena && (
+              <button
+                onClick={onOpenArena}
+                title="Public Benchmark Arena 盲测基准与本地榜单"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-[11px] font-medium text-amber-200 transition-colors"
+              >
+                <Trophy className="w-3 h-3" />
+                Arena
+              </button>
+            )}
+            <button
+              onClick={onOpenNewTask}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-[11px] font-medium text-sky-300 transition-colors"
+            >
+              <Plus className="w-3 h-3" />
+              新建任务
+            </button>
+          </div>
         </div>
 
         <div className="space-y-1 max-h-40 overflow-y-auto pr-0.5">

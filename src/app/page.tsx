@@ -3,6 +3,7 @@
 import { PlayCircle, Radio, RefreshCw, RotateCcw, Settings, Sparkles, Zap } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { AgentsDrawer } from '@/components/AgentsDrawer';
+import { ArenaModal } from '@/components/ArenaModal';
 import { CenterWorkbench, type CenterTab } from '@/components/CenterWorkbench';
 import { GachaCardModal, type RecruitSlotConfig } from '@/components/GachaCardModal';
 import { LeftSidebar } from '@/components/LeftSidebar';
@@ -10,6 +11,7 @@ import { NewTaskModal } from '@/components/NewTaskModal';
 import { RightRefereePanel } from '@/components/RightRefereePanel';
 import type {
   AgentSlot,
+  ArenaBenchmarkCase,
   EngineStatus,
   PublicProviderSummary,
   RosterEmployee,
@@ -36,6 +38,7 @@ export default function FateOpsConsolePage() {
   const [toast, setToast] = useState<{ msg: string; kind: 'ok' | 'err' | 'info' } | null>(null);
 
   const [newTaskOpen, setNewTaskOpen] = useState(false);
+  const [arenaOpen, setArenaOpen] = useState(false);
   const [gachaMode, setGachaMode] = useState<'recruit' | 'inspect' | 'import' | null>(null);
   const [revealedSlots, setRevealedSlots] = useState<AgentSlot[] | null>(null);
   const [revealedDispatchCommand, setRevealedDispatchCommand] = useState<string | null>(null);
@@ -187,6 +190,22 @@ export default function FateOpsConsolePage() {
     } finally {
       setBusyAction(null);
     }
+  };
+
+  const handleLaunchArenaCase = async (caseDef: ArenaBenchmarkCase) => {
+    const customRubric = caseDef.rubricChecks
+      .filter((c) => c.checkType !== 'red_herring')
+      .map((c) => c.criterion)
+      .join('\n');
+    await handleCreateTask({
+      title: `[Arena] ${caseDef.title}`,
+      briefText: caseDef.briefText,
+      mode: 'race',
+      slotCount: 3,
+      customRubric,
+      anonymizeForReferee: true,
+    });
+    showToast(`已载入 Arena 基准 ${caseDef.id}（已自动开启 Blind Mode）`, 'ok');
   };
 
   const handleOpenRecruit = () => {
@@ -579,6 +598,7 @@ export default function FateOpsConsolePage() {
           rerollingSlotId={rerollingSlotId}
           onSelectTask={handleSelectTask}
           onOpenNewTask={() => setNewTaskOpen(true)}
+          onOpenArena={() => setArenaOpen(true)}
           onSelectSlot={(slotId) => {
             setSelectedSlotId(slotId);
             if (activeTab === 'final' || activeTab === 'brief') setActiveTab('single');
@@ -666,6 +686,12 @@ export default function FateOpsConsolePage() {
           if (nextStatus) setEngineStatus(nextStatus as EngineStatus);
         }}
         onNotify={showToast}
+      />
+
+      <ArenaModal
+        open={arenaOpen}
+        onClose={() => setArenaOpen(false)}
+        onLaunchCase={handleLaunchArenaCase}
       />
 
       {/* Toast Notification */}

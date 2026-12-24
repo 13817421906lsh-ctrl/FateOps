@@ -12,13 +12,28 @@ function sanitizeSegment(raw: string): string {
   return cleaned;
 }
 
+function normalizeSafeDir(targetPath: string): string {
+  return path.resolve(targetPath).replace(/\\/g, '/');
+}
+
 function runGit(
   cwd: string,
   args: string[],
+  safeDirs: string[] = [cwd],
   timeoutMs = 30_000
 ): Promise<{ code: number; stdout: string; stderr: string }> {
   return new Promise((resolve, reject) => {
-    const child = spawn('git', ['-c', 'safe.directory=*', ...args], {
+    const safeArgs: string[] = [];
+    const seen = new Set<string>();
+    for (const dir of safeDirs) {
+      if (!dir) continue;
+      const normalized = normalizeSafeDir(dir);
+      if (seen.has(normalized)) continue;
+      seen.add(normalized);
+      safeArgs.push('-c', `safe.directory=${normalized}`);
+    }
+
+    const child = spawn('git', [...safeArgs, ...args], {
       cwd,
       shell: false,
       windowsHide: true,
@@ -64,8 +79,8 @@ function runGit(
   });
 }
 
-async function runGitOrThrow(cwd: string, args: string[]): Promise<string> {
-  const res = await runGit(cwd, args);
+async function runGitOrThrow(cwd: string, args: string[], safeDirs: string[] = [cwd]): Promise<string> {
+  const res = await runGit(cwd, args, safeDirs);
   if (res.code !== 0) {
     throw new Error(
       `git ${args.join(' ')} 失败（code=${res.code}）：${(res.stderr || res.stdout).trim()}`
@@ -90,8 +105,8 @@ export async function createSlotWorktree(
     await cleanupSlotWorktree(absRoot, worktreeDir);
   }
 
-  await runGitOrThrow(absRoot, ['worktree', 'add', '--detach', worktreeDir, 'HEAD']);
-  const headCommit = (await runGitOrThrow(worktreeDir, ['rev-parse', '--short', 'HEAD'])).trim();
+  await runGitOrThrow(absRoot, ['worktree', 'add', '--detach', worktreeDir, 'HEAD'], [absRoot, worktreeDir]);
+  const headCommit = (await runGitOrThrow(worktreeDir, ['rev-parse', '--short', 'HEAD'], [absRoot, worktreeDir])).trim();
 
   return {
     taskId: safeTask,
@@ -115,11 +130,12 @@ export async function getWorktreePatch(worktreeDir: string): Promise<WorktreePat
     throw new Error(`Worktree 目录不存在：${absDir}`);
   }
 
-  const statusShort = (await runGitOrThrow(absDir, ['status', '--short'])).trim();
-  const trackedDiff = await runGitOrThrow(absDir, ['diff', 'HEAD']);
+  const safeDirs = [absDir];
+  const statusShort = (await runGitOrThrow(absDir, ['status', '--short'], safeDirs)).trim();
+  const trackedDiff = await runGitOrThrow(absDir, ['diff', 'HEAD'], safeDirs);
 
   // Also capture untracked files so callers can inspect brand-new files created in the sandbox
-  const untrackedRaw = await runGitOrThrow(absDir, ['ls-files', '--others', '--exclude-standard']);
+  const untrackedRaw = await runGitOrThrow(absDir, ['ls-files', '--others', '--exclude-standard'], safeDirs);
   const untrackedFiles = untrackedRaw
     .split(/\r?\n/)
     .map((line) => line.trim())
@@ -127,7 +143,7 @@ export async function getWorktreePatch(worktreeDir: string): Promise<WorktreePat
 
   let combinedDiff = trackedDiff;
   for (const relFile of untrackedFiles) {
-    const res = await runGit(absDir, ['diff', '--no-index', '--', '/dev/null', relFile]);
+    const res = await runGit(absDir, ['diff', '--no-index', '--', '/dev/null', relFile], safeDirs);
     // git diff --no-index exits with 1 when differences exist
     if (res.stdout.trim()) {
       combinedDiff += (combinedDiff && !combinedDiff.endsWith('\n') ? '\n' : '') + res.stdout;
@@ -184,7 +200,7 @@ export async function exportOrApplyWorktreePatch(
   const tempPatch = path.join(path.dirname(path.resolve(worktreeDir)), `.check_${Date.now()}.patch`);
   await fsp.writeFile(tempPatch, summary.diff, 'utf-8');
   try {
-    const check = await runGit(absRoot, ['apply', '--check', tempPatch]);
+    const check = await runGit(absRoot, ['apply', '--check', tempPatch], [absRoot]);
     if (check.code === 0) {
       return {
         mode,
@@ -207,10 +223,11 @@ export async function exportOrApplyWorktreePatch(
 export async function cleanupSlotWorktree(repoRoot: string, worktreeDir: string): Promise<void> {
   const absRoot = path.resolve(repoRoot);
   const absDir = path.resolve(worktreeDir);
+  const safeDirs = [absRoot, absDir];
 
-  const res = await runGit(absRoot, ['worktree', 'remove', '--force', absDir]);
+  const res = await runGit(absRoot, ['worktree', 'remove', '--force', absDir], safeDirs);
   if (res.code !== 0 && fs.existsSync(absDir)) {
     await fsp.rm(absDir, { recursive: true, force: true });
   }
-  await runGit(absRoot, ['worktree', 'prune']).catch(() => {});
+  await runGit(absRoot, ['worktree', 'prune'], [absRoot]).catch(() => {});
 }
