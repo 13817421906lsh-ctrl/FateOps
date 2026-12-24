@@ -27,6 +27,10 @@ tsconfig.tsbuildinfo
 /ANTIGRAVITY_PROMPT.md
 *.zip
 
+# Local third-party Agent Skill bundles (user-cloned, never commit)
+/roster/skills/*/
+!/roster/skills/.gitkeep
+
 # Logs & OS
 npm-debug.log*
 .DS_Store

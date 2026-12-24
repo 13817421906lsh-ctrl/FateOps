@@ -161,6 +161,8 @@ export default function FateOpsConsolePage() {
     slotCount: number;
     presetId?: string;
     customRubric: string;
+    skillIds?: string[];
+    anonymizeForReferee?: boolean;
   }) => {
     setBusyAction('create-task');
     try {
@@ -621,6 +623,7 @@ export default function FateOpsConsolePage() {
           onPromote={handlePromote}
           onFireConfirm={handleFireConfirm}
           onCopyText={copyText}
+          onSynthesize={() => setActiveTab('final')}
         />
       </div>
 

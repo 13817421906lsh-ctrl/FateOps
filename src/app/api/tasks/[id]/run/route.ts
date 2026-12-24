@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { NextRequest, NextResponse } from 'next/server';
-import { buildAgentsDispatchCommand, writeSlotDispatchFiles } from '@/lib/bridge-engine';
+import { buildAgentsDispatchCommand, buildSkillSystemPrompt, writeSlotDispatchFiles } from '@/lib/bridge-engine';
 import { assembleAgentSystemPrompt } from '@/lib/gacha-engine';
 import { chatCompletion, isByokConfigured } from '@/lib/llm-client';
 import {
@@ -107,12 +107,15 @@ export async function POST(
       apiSlots.map(async (slot) => {
         const emp = roster.employees.find((e) => e.id === slot.employeeId);
         const memories = emp?.memories ?? [];
-        const systemPrompt = assembleAgentSystemPrompt(
-          slot,
-          traits,
-          memories,
-          currentDetail.handoffs.map((h) => ({ filename: h.filename, content: h.content }))
-        );
+        const handoffPairs = currentDetail.handoffs.map((h) => ({ filename: h.filename, content: h.content }));
+        let systemPrompt = assembleAgentSystemPrompt(slot, traits, memories, handoffPairs);
+        if (slot.skillId) {
+          try {
+            systemPrompt = buildSkillSystemPrompt(slot, handoffPairs, Boolean(meta.anonymizeForReferee));
+          } catch {
+            // fall back to gacha prompt
+          }
+        }
 
         const modelTier = emp?.modelTier === 'strong' || slot.stars >= 3 ? 'strong' : 'default';
         const completion = await chatCompletion({

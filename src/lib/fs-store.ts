@@ -9,7 +9,15 @@ import {
   writeSlotDispatchFiles,
 } from './bridge-engine';
 import { extractJson } from './llm-client';
-import { buildDefaultRubric } from './referee-engine';
+import { buildDefaultRubric, normalizeRefereeReport } from './referee-engine';
+
+export {
+  scanSkillRoster,
+  assembleSkillSystemPrompt,
+  anonymizeSkillText,
+  getSkillNameKeywords,
+  SKILLS_DIR,
+} from './skill-roster';
 import type {
   DispatchCommands,
   DispatchFileInfo,
@@ -381,12 +389,11 @@ export function syncTaskFromDisk(taskId: string): TaskDetailResponse {
       const rawReport = fs.readFileSync(reportPath, 'utf-8');
       if (rawReport.trim().length > 0) {
         const parsed = extractJson<Partial<RefereeReport>>(rawReport);
-        report = {
-          generatedAt: parsed.generatedAt || fs.statSync(reportPath).mtime.toISOString(),
-          evaluations: Array.isArray(parsed.evaluations) ? parsed.evaluations : [],
-          consensusPoints: Array.isArray(parsed.consensusPoints) ? parsed.consensusPoints : [],
-          divergenceMatrix: Array.isArray(parsed.divergenceMatrix) ? parsed.divergenceMatrix : [],
-        };
+        report = normalizeRefereeReport(
+          parsed,
+          fs.statSync(reportPath).mtime.toISOString(),
+          meta.rubric
+        );
         if (meta.status !== 'promoted' && meta.status !== 'judged') {
           meta.status = 'judged';
           metaDirty = true;

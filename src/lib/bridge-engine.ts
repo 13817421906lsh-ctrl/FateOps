@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { assembleAgentSystemPrompt, buildSlotDispatchPrompt } from './gacha-engine';
 import { loadRefereePhasePrompt } from './referee-engine';
+import { assembleSkillSystemPrompt } from './skill-roster';
 import type { AgentSlot, FiredRecord, HandoffFileInfo, RosterEmployee, TaskMeta, TraitsDB } from './types';
 
 function ensureDir(dir: string): void {
@@ -10,6 +11,21 @@ function ensureDir(dir: string): void {
 
 function toForwardSlash(p: string): string {
   return p.replace(/\\/g, '/');
+}
+
+export function buildSkillSystemPrompt(
+  slot: AgentSlot,
+  handoffs: { filename: string; content: string }[],
+  anonymize: boolean
+): string {
+  let prompt = assembleSkillSystemPrompt(slot.skillId as string);
+  if (handoffs.length > 0) {
+    prompt += `\n\n---\n## 历史交接单\n${handoffs.map((h) => `### ${h.filename}\n${h.content.trim()}`).join('\n\n')}`;
+  }
+  if (anonymize) {
+    prompt += `\n\n【匿名盲跑纪律】禁止在产出中自报真实姓名或身份，如需自称请使用「${slot.skillAlias ?? 'Skill Agent'}」。`;
+  }
+  return prompt;
 }
 
 export function writeSlotDispatchFiles(params: {
@@ -32,12 +48,15 @@ export function writeSlotDispatchFiles(params: {
   for (const slot of targetSlots) {
     const employee = rosterEmployees.find((e) => e.id === slot.employeeId);
     const memories = employee?.memories ?? [];
-    const systemPrompt = assembleAgentSystemPrompt(
-      slot,
-      traits,
-      memories,
-      handoffs.map((h) => ({ filename: h.filename, content: h.content }))
-    );
+    const handoffPairs = handoffs.map((h) => ({ filename: h.filename, content: h.content }));
+    let systemPrompt = assembleAgentSystemPrompt(slot, traits, memories, handoffPairs);
+    if (slot.skillId) {
+      try {
+        systemPrompt = buildSkillSystemPrompt(slot, handoffPairs, Boolean(meta.anonymizeForReferee));
+      } catch {
+        // fall back to gacha-engine prompt
+      }
+    }
 
     const targetOutputAbs = toForwardSlash(path.join(taskDir, slot.outputFile));
     const dispatchContent = buildSlotDispatchPrompt({
@@ -229,9 +248,9 @@ export function buildHandoffDispatchCommand(
 
   const lines = [
     `【FateOps · 通用 Agent 裁员交接单${replacementSlot ? ' + 继任者重抽' : ''}指令】`,
-    `第一步（生成 3 句话离职交接单）：`,
+    `第一步（生成两栏离职交接单）：`,
     `- 读取: ${handoffPromptAbs}`,
-    `- 写入（严格 3 句话 Markdown，不超过 180 字）至: ${handoffOutAbs}`,
+    `- 写入（两栏 Markdown：「已证伪的坑（最多 3 句）」+「前任已命中的保留链路（继任者严禁丢弃）」，不超过 300 字）至: ${handoffOutAbs}`,
   ];
 
   if (replacementSlot) {
@@ -256,11 +275,16 @@ export function writeFireHandoffDispatch(params: {
   briefContent: string;
   firedOutput: string;
   replacementSlot?: AgentSlot;
+  preservedClaims?: string[];
 }): {
   dispatchFile: string;
   dispatchCommand: string;
 } {
-  const { taskDir, taskId, firedRecord, briefContent, firedOutput, replacementSlot } = params;
+  const { taskDir, taskId, firedRecord, briefContent, firedOutput, replacementSlot, preservedClaims } = params;
+  const claimsBlock =
+    preservedClaims && preservedClaims.length > 0
+      ? preservedClaims.map((c) => `- ${c}`).join('\n')
+      : '（裁判未列出；请从前任产出中识别已命中的因果链路与约束）';
   const dispatchDir = path.join(taskDir, 'dispatch');
   ensureDir(dispatchDir);
 
@@ -290,7 +314,13 @@ ${briefContent.trim()}
 
 ## 被裁员前任的失败产出
 
-${firedOutput.trim() || '（该工位尚未产出完整内容，请结合裁员原因直接生成 3 句话避坑交接单。）'}
+${firedOutput.trim() || '（该工位尚未产出完整内容，请结合裁员原因直接生成两栏避坑交接单。）'}
+
+---
+
+## 裁判确认的保留链路
+
+${claimsBlock}
 `;
 
   const absDispatchPath = path.join(taskDir, firedRecord.handoffDispatchFile);

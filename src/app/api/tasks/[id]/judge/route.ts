@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { NextRequest, NextResponse } from 'next/server';
 import { writeRefereeJudgeDispatch } from '@/lib/bridge-engine';
-import { ensureTaskMeta, getTaskDir, saveTaskMeta, syncTaskFromDisk } from '@/lib/fs-store';
+import { ensureTaskMeta, getTaskDir, saveTaskMeta, scanSkillRoster, anonymizeSkillText, syncTaskFromDisk } from '@/lib/fs-store';
 import { isByokConfigured } from '@/lib/llm-client';
 import { runBlindJudgeByok } from '@/lib/referee-engine';
 
@@ -28,12 +28,27 @@ export async function POST(
       );
     }
 
+    let judgedOutputs = currentDetail.slotOutputs;
+    if (meta.anonymizeForReferee) {
+      const boundSkillIds = new Set<string>([
+        ...(meta.skillIds ?? []),
+        ...meta.slots.map((s) => s.skillId).filter((s): s is string => Boolean(s)),
+      ]);
+      const bundles = scanSkillRoster().filter((b) => boundSkillIds.has(b.id));
+      if (bundles.length > 0) {
+        judgedOutputs = {};
+        for (const [sid, text] of Object.entries(currentDetail.slotOutputs)) {
+          judgedOutputs[sid] = bundles.reduce((acc, b) => anonymizeSkillText(acc, b), text);
+        }
+      }
+    }
+
     // Always write dispatch/referee_judge_prompt.md so App-Bridge stays in sync
     const { dispatchFile, dispatchCommand } = writeRefereeJudgeDispatch(
       taskDir,
       id,
       currentDetail.briefContent,
-      currentDetail.slotOutputs
+      judgedOutputs
     );
 
     meta.judgeDispatchFile = dispatchFile;
@@ -51,7 +66,7 @@ export async function POST(
       });
     }
 
-    const report = await runBlindJudgeByok(currentDetail.briefContent, currentDetail.slotOutputs);
+    const report = await runBlindJudgeByok(currentDetail.briefContent, judgedOutputs, meta.rubric);
     fs.writeFileSync(
       path.join(taskDir, 'referee_report.json'),
       `${JSON.stringify(report, null, 2)}\n`,

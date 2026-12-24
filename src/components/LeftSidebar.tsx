@@ -14,7 +14,7 @@ import {
   Upload,
   XCircle,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type {
   AgentSlot,
   RefereeReport,
@@ -123,6 +123,25 @@ export function LeftSidebar({
   handoffCommands,
 }: LeftSidebarProps) {
   const [showFired, setShowFired] = useState(true);
+  const [skillCount, setSkillCount] = useState(0);
+  const [skillScanning, setSkillScanning] = useState(false);
+
+  const scanSkills = async (method: 'GET' | 'POST') => {
+    setSkillScanning(true);
+    try {
+      const res = await fetch('/api/roster/skills', { method, cache: 'no-store' });
+      const data = await res.json();
+      if (Array.isArray(data.skills)) setSkillCount(data.skills.length);
+    } catch {
+      // ignore
+    } finally {
+      setSkillScanning(false);
+    }
+  };
+
+  useEffect(() => {
+    void scanSkills('GET');
+  }, []);
 
   return (
     <aside className="w-[276px] shrink-0 flex flex-col border-r border-slate-800/90 bg-[#0E1420] select-none overflow-hidden">
@@ -297,6 +316,11 @@ export function LeftSidebar({
                         ⚡ {slot.providerLabel}
                       </span>
                     )}
+                    {slot.skillAlias && (
+                      <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30 truncate max-w-[140px]">
+                        Skill · {activeMeta?.anonymizeForReferee ? slot.skillAlias : slot.skillDisplayName || slot.skillAlias}
+                      </span>
+                    )}
                     {slot.isFromRoster && (
                       <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">
                         入库
@@ -401,6 +425,14 @@ export function LeftSidebar({
             <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
             <span>SSR 金牌员工库</span>
             <span className="text-slate-500">({roster.length})</span>
+            <button
+              onClick={() => void scanSkills('POST')}
+              title="重新扫描 roster/skills/"
+              className="inline-flex items-center gap-1 text-[9px] font-mono normal-case px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-300 border border-sky-500/30 hover:bg-sky-500/20"
+            >
+              <RefreshCw className={`w-2.5 h-2.5 ${skillScanning ? 'animate-spin' : ''}`} />
+              Skill 员工 {skillCount}
+            </button>
           </div>
           <button
             onClick={onOpenImportRoster}

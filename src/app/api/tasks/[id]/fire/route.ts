@@ -12,7 +12,7 @@ import {
   syncTaskFromDisk,
 } from '@/lib/fs-store';
 import { chatCompletion, isByokConfigured } from '@/lib/llm-client';
-import { buildLocalFallbackHandoff, distillFireHandoffByok } from '@/lib/referee-engine';
+import { buildLocalFallbackHandoff, derivePreservedClaims, distillFireHandoffByok, formatHandoffWithPreservedClaims } from '@/lib/referee-engine';
 import type { FiredRecord } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -48,6 +48,7 @@ export async function POST(
 
     const firedSlot = meta.slots[slotIndex];
     const firedOutput = currentDetail.slotOutputs[slotId] ?? '';
+    const preservedClaims = derivePreservedClaims(currentDetail.report, slotId);
     const fireNum = String(meta.firedHistory.length + 1).padStart(2, '0');
     const handoffFile = `handoffs/fired_${fireNum}_${firedSlot.mbti}.md`;
     const handoffDispatchFile = `dispatch/handoff_fired_${fireNum}_${firedSlot.mbti}_prompt.md`;
@@ -71,17 +72,18 @@ export async function POST(
         currentDetail.briefContent,
         firedOutput,
         reason,
-        firedSlot.codename
+        firedSlot.codename,
+        preservedClaims
       );
       const absHandoff = path.join(taskDir, handoffFile);
       fs.mkdirSync(path.dirname(absHandoff), { recursive: true });
-      fs.writeFileSync(absHandoff, `${handoffText}\n`, 'utf-8');
+      fs.writeFileSync(absHandoff, `${formatHandoffWithPreservedClaims(handoffText, preservedClaims)}\n`, 'utf-8');
       firedRecord.handoffReady = true;
     } else if (body.useLocalFallback) {
       const fallback = buildLocalFallbackHandoff(firedSlot.codename, reason);
       const absHandoff = path.join(taskDir, handoffFile);
       fs.mkdirSync(path.dirname(absHandoff), { recursive: true });
-      fs.writeFileSync(absHandoff, `${fallback}\n`, 'utf-8');
+      fs.writeFileSync(absHandoff, `${formatHandoffWithPreservedClaims(fallback, preservedClaims)}\n`, 'utf-8');
       firedRecord.handoffReady = true;
     }
 
@@ -142,6 +144,7 @@ export async function POST(
       briefContent: postHandoffDetail.briefContent,
       firedOutput,
       replacementSlot,
+      preservedClaims,
     });
 
     // Optional immediate re-run in BYOK mode

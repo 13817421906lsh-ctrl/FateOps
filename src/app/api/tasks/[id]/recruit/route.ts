@@ -13,6 +13,7 @@ import {
   readRoster,
   readTraitsDb,
   saveTaskMeta,
+  scanSkillRoster,
   syncTaskFromDisk,
 } from '@/lib/fs-store';
 import { resolveProviderConfig } from '@/lib/providers-store';
@@ -98,11 +99,15 @@ export async function POST(
         return NextResponse.json({ error: `未找到工位：${body.rerollSlotId}` }, { status: 404 });
       }
 
+      const prev = meta.slots[slotIndex];
       const rerolled = rerollSlotMetaphysics(
-        meta.slots[slotIndex],
+        prev,
         traits,
         Boolean(body.singleSignMode)
       );
+      rerolled.skillId = prev.skillId;
+      rerolled.skillAlias = prev.skillAlias;
+      rerolled.skillDisplayName = prev.skillDisplayName;
       meta.slots[slotIndex] = rerolled;
       saveTaskMeta(id, meta);
 
@@ -196,6 +201,17 @@ export async function POST(
 
     meta.slotCount = requestedCount;
     meta.slots = newSlots;
+    if (meta.skillIds && meta.skillIds.length > 0) {
+      const bundles = scanSkillRoster();
+      meta.skillIds.forEach((skillId, i) => {
+        const b = bundles.find((x) => x.id === skillId);
+        if (b && newSlots[i]) {
+          newSlots[i].skillId = b.id;
+          newSlots[i].skillAlias = b.anonymousAlias;
+          newSlots[i].skillDisplayName = b.displayName;
+        }
+      });
+    }
     meta.status = 'recruited';
     meta.promotedSlotId = undefined;
     meta.promotedEmployeeId = undefined;

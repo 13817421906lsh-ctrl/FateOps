@@ -7,6 +7,11 @@ import { rollBlindBoxEmployee } from '../src/lib/gacha-engine';
 import { extractJson } from '../src/lib/llm-client';
 import { parseStructuredSections } from '../src/lib/markdown-sections';
 import { maskApiKey } from '../src/lib/providers-store';
+import {
+  derivePreservedClaims,
+  formatHandoffWithPreservedClaims,
+  resolveRecommendedAction,
+} from '../src/lib/referee-engine';
 import type { TaskMeta, TraitsDB } from '../src/lib/types';
 
 const traits: TraitsDB = JSON.parse(
@@ -148,5 +153,42 @@ describe('fs-store syncTaskFromDisk()', () => {
     assert.ok(synced.report);
     assert.equal(synced.report.evaluations[0].verdict, 'RECOMMEND_PROMOTE');
     assert.equal(synced.meta.status, 'judged');
+    assert.equal(synced.report.recommendedAction, 'synthesize_directly');
+  });
+});
+
+describe('referee anti-Goodhart helpers', () => {
+  const ev = (pass: boolean) => ({
+    slotId: 's',
+    passedCount: pass ? 1 : 0,
+    totalCount: 1,
+    verdict: 'BORDERLINE' as const,
+    checks: [{ rubricId: 'R1', pass, note: 'n' }],
+    fatalFlaws: [],
+    standoutInsight: '',
+  });
+
+  it('defaults to synthesize_directly when all pass, fire_and_retry otherwise, explicit wins', () => {
+    assert.equal(resolveRecommendedAction({ evaluations: [ev(true), ev(true)] }), 'synthesize_directly');
+    assert.equal(resolveRecommendedAction({ evaluations: [ev(true), ev(false)] }), 'fire_and_retry');
+    assert.equal(
+      resolveRecommendedAction({ evaluations: [ev(true)], recommendedAction: 'fire_and_retry' }),
+      'fire_and_retry'
+    );
+  });
+
+  it('preserves claims in handoff and derives them from passing checks', () => {
+    const text = formatHandoffWithPreservedClaims('1. a。2. b。', ['因果链X', '约束Y']);
+    assert.ok(text.includes('已证伪的坑'));
+    assert.ok(text.includes('前任已命中的保留链路'));
+    assert.ok(text.includes('- 因果链X') && text.includes('- 约束Y'));
+    const report = {
+      generatedAt: 'x',
+      evaluations: [ev(true)],
+      consensusPoints: [],
+      divergenceMatrix: [],
+    };
+    assert.deepEqual(derivePreservedClaims(report, 's'), ['R1: n']);
+    assert.deepEqual(derivePreservedClaims({ ...report, preservedClaims: ['Z'] }, 's'), ['Z']);
   });
 });

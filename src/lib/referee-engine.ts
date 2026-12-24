@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { chatCompletion, extractJson, isByokConfigured } from './llm-client';
-import type { RefereeReport, RubricItem } from './types';
+import type { RecommendedAction, RefereeReport, RubricItem } from './types';
 
 const REFEREE_PROMPT_PATH = path.join(process.cwd(), 'prompts', 'referee_prompt.md');
 
@@ -105,9 +105,70 @@ export async function generateRubric(
   return { rubric: buildDefaultRubric(title, briefText), source: 'local' };
 }
 
+export function resolveRecommendedAction(
+  report: Partial<RefereeReport>,
+  rubric?: RubricItem[]
+): RecommendedAction {
+  if (report.recommendedAction === 'synthesize_directly' || report.recommendedAction === 'fire_and_retry') {
+    return report.recommendedAction;
+  }
+  const evals = Array.isArray(report.evaluations) ? report.evaluations : [];
+  if (evals.length === 0) return 'fire_and_retry';
+  const hardIds = rubric ? new Set(rubric.filter((r) => r.weight === 'hard').map((r) => r.id)) : null;
+  const allPass = evals.every((ev) => {
+    const checks = Array.isArray(ev.checks) ? ev.checks : [];
+    if (checks.length === 0) return ev.totalCount > 0 && ev.passedCount === ev.totalCount;
+    const relevant = hardIds && hardIds.size > 0 ? checks.filter((c) => hardIds.has(c.rubricId)) : checks;
+    if (relevant.length === 0) return ev.totalCount > 0 && ev.passedCount === ev.totalCount;
+    return relevant.every((c) => c.pass === true);
+  });
+  return allPass ? 'synthesize_directly' : 'fire_and_retry';
+}
+
+export function normalizeRefereeReport(
+  parsed: Partial<RefereeReport>,
+  fallbackGeneratedAt: string,
+  rubric?: RubricItem[]
+): RefereeReport {
+  return {
+    generatedAt: parsed.generatedAt || fallbackGeneratedAt,
+    evaluations: Array.isArray(parsed.evaluations) ? parsed.evaluations : [],
+    consensusPoints: Array.isArray(parsed.consensusPoints) ? parsed.consensusPoints : [],
+    divergenceMatrix: Array.isArray(parsed.divergenceMatrix) ? parsed.divergenceMatrix : [],
+    preservedClaims: Array.isArray(parsed.preservedClaims)
+      ? parsed.preservedClaims.filter((c): c is string => typeof c === 'string' && c.trim().length > 0)
+      : [],
+    recommendedAction: resolveRecommendedAction(parsed, rubric),
+  };
+}
+
+export function derivePreservedClaims(report: RefereeReport | null, slotId: string): string[] {
+  if (!report) return [];
+  if (Array.isArray(report.preservedClaims) && report.preservedClaims.length > 0) {
+    return report.preservedClaims.slice(0, 6);
+  }
+  const ev = report.evaluations.find((e) => e.slotId === slotId);
+  if (!ev || !Array.isArray(ev.checks)) return [];
+  return ev.checks
+    .filter((c) => c.pass)
+    .map((c) => `${c.rubricId}: ${c.note}`)
+    .slice(0, 6);
+}
+
+export function formatHandoffWithPreservedClaims(pitfallsText: string, preservedClaims: string[]): string {
+  const text = pitfallsText.trim();
+  if (text.includes('前任已命中的保留链路')) return text;
+  const claims =
+    preservedClaims.length > 0
+      ? preservedClaims.map((c) => `- ${c}`).join('\n')
+      : '- （裁判未列出保留链路；继任者仍须保留前任已通过的全部 Rubric 项）';
+  return `## 已证伪的坑（最多 3 句）\n${text}\n\n## 前任已命中的保留链路（继任者严禁丢弃）\n${claims}`;
+}
+
 export async function runBlindJudgeByok(
   briefContent: string,
-  slotOutputs: Record<string, string>
+  slotOutputs: Record<string, string>,
+  rubric?: RubricItem[]
 ): Promise<RefereeReport> {
   const systemPrompt = loadRefereePhasePrompt('Phase 2');
   const submissions = Object.entries(slotOutputs)
@@ -126,12 +187,7 @@ export async function runBlindJudgeByok(
   });
 
   const parsed = extractJson<Partial<RefereeReport>>(result.content);
-  return {
-    generatedAt: new Date().toISOString(),
-    evaluations: Array.isArray(parsed.evaluations) ? parsed.evaluations : [],
-    consensusPoints: Array.isArray(parsed.consensusPoints) ? parsed.consensusPoints : [],
-    divergenceMatrix: Array.isArray(parsed.divergenceMatrix) ? parsed.divergenceMatrix : [],
-  };
+  return normalizeRefereeReport({ ...parsed, generatedAt: undefined }, new Date().toISOString(), rubric);
 }
 
 export function buildLocalFallbackHandoff(codename: string, reason: string): string {
@@ -145,19 +201,24 @@ export async function distillFireHandoffByok(
   briefContent: string,
   firedOutput: string,
   reason: string,
-  codename: string
+  codename: string,
+  preservedClaims?: string[]
 ): Promise<string> {
   if (!isByokConfigured() || !firedOutput.trim()) {
     return buildLocalFallbackHandoff(codename, reason);
   }
   const systemPrompt = loadRefereePhasePrompt('Phase 3A');
-  const userPrompt = `## 原始任务\n${briefContent.trim()}\n\n## 裁员原因\n${reason}\n\n## 前任失败产出\n${firedOutput.trim()}`;
+  const claimsBlock =
+    preservedClaims && preservedClaims.length > 0
+      ? `\n\n## 裁判确认的保留链路\n${preservedClaims.map((c) => `- ${c}`).join('\n')}`
+      : '';
+  const userPrompt = `## 原始任务\n${briefContent.trim()}\n\n## 裁员原因\n${reason}\n\n## 前任失败产出\n${firedOutput.trim()}${claimsBlock}`;
   const result = await chatCompletion({
     systemPrompt,
     userPrompt,
     modelTier: 'referee',
     temperature: 0.15,
-    maxTokens: 500,
+    maxTokens: 700,
   });
   return result.content.trim() || buildLocalFallbackHandoff(codename, reason);
 }

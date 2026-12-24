@@ -1,8 +1,8 @@
 'use client';
 
 import { Plus, Sparkles, X } from 'lucide-react';
-import { useState } from 'react';
-import type { TraitsDB } from '@/lib/types';
+import { useEffect, useState } from 'react';
+import type { SkillEmployeeBundle, TraitsDB } from '@/lib/types';
 
 interface NewTaskModalProps {
   open: boolean;
@@ -15,6 +15,8 @@ interface NewTaskModalProps {
     slotCount: number;
     presetId?: string;
     customRubric: string;
+    skillIds: string[];
+    anonymizeForReferee: boolean;
   }) => void;
 }
 
@@ -24,6 +26,17 @@ export function NewTaskModal({ open, busy, traits, onClose, onSubmit }: NewTaskM
   const [slotCount, setSlotCount] = useState(3);
   const [presetId, setPresetId] = useState<string>('');
   const [customRubric, setCustomRubric] = useState('');
+  const [skills, setSkills] = useState<SkillEmployeeBundle[]>([]);
+  const [skillIds, setSkillIds] = useState<string[]>([]);
+  const [anonymize, setAnonymize] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    fetch('/api/roster/skills', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d) => setSkills(Array.isArray(d.skills) ? d.skills : []))
+      .catch(() => setSkills([]));
+  }, [open]);
 
   if (!open) return null;
 
@@ -46,7 +59,11 @@ export function NewTaskModal({ open, busy, traits, onClose, onSubmit }: NewTaskM
       slotCount,
       presetId: presetId || undefined,
       customRubric,
+      skillIds,
+      anonymizeForReferee: anonymize,
     });
+    setSkillIds([]);
+    setAnonymize(false);
     setTitle('');
     setBriefText('');
     setCustomRubric('');
@@ -152,6 +169,47 @@ export function NewTaskModal({ open, busy, traits, onClose, onSubmit }: NewTaskM
                 );
               })}
             </div>
+          </div>
+
+          <div className="rounded-lg border border-slate-800 bg-[#0B0F17] p-3">
+            <div className="text-xs font-medium text-slate-300 mb-2">挂载完整 Skill 员工（可多选，按顺序绑定前 N 个工位）</div>
+            {skills.length === 0 ? (
+              <div className="text-[11px] text-slate-500 font-mono">
+                本地暂无 Skill 员工：git clone &lt;skill-repo-url&gt; roster/skills/&lt;skill-folder&gt;
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {skills.map((s) => (
+                  <label
+                    key={s.id}
+                    className="flex items-start gap-2 rounded border border-slate-800 p-2 text-[11px] text-slate-300 cursor-pointer hover:border-slate-700"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={skillIds.includes(s.id)}
+                      onChange={(e) =>
+                        setSkillIds((prev) =>
+                          e.target.checked ? [...prev, s.id] : prev.filter((x) => x !== s.id)
+                        )
+                      }
+                      className="mt-0.5"
+                    />
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold">
+                        {s.anonymousAlias} · {s.displayName}
+                      </span>
+                      <span className="block text-[10px] text-slate-500 font-mono">
+                        {s.skillCharCount} 字{s.hasCasebook ? ' · casebook' : ''}{s.hasVoice ? ' · voice' : ''}
+                      </span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            )}
+            <label className="mt-2 flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer">
+              <input type="checkbox" checked={anonymize} onChange={(e) => setAnonymize(e.target.checked)} />
+              匿名盲跑模式（对裁判隐藏真实人名）
+            </label>
           </div>
 
           <div className="grid grid-cols-3 gap-3 items-start">

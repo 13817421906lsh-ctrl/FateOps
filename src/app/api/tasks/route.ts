@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createTaskWorkspace, listTasks, readTraitsDb, syncTaskFromDisk } from '@/lib/fs-store';
+import { createTaskWorkspace, ensureTaskMeta, listTasks, readTraitsDb, saveTaskMeta, scanSkillRoster, syncTaskFromDisk } from '@/lib/fs-store';
 import { generateRubric } from '@/lib/referee-engine';
 
 export const dynamic = 'force-dynamic';
@@ -24,6 +24,8 @@ export async function POST(req: NextRequest) {
       slotCount?: number;
       presetId?: string;
       customRubric?: string[] | string;
+      skillIds?: string[];
+      anonymizeForReferee?: boolean;
     };
 
     const title = (body.title ?? '').trim();
@@ -65,6 +67,15 @@ export async function POST(req: NextRequest) {
       presetName,
       recommendedMbti,
     });
+
+    const known = new Set(scanSkillRoster().map((b) => b.id));
+    const skillIds = Array.isArray(body.skillIds) ? body.skillIds.filter((s) => known.has(s)) : [];
+    if (skillIds.length > 0 || body.anonymizeForReferee) {
+      const m = ensureTaskMeta(meta.id);
+      if (skillIds.length > 0) m.skillIds = skillIds;
+      if (body.anonymizeForReferee) m.anonymizeForReferee = true;
+      saveTaskMeta(meta.id, m);
+    }
 
     const detail = syncTaskFromDisk(meta.id);
     return NextResponse.json({

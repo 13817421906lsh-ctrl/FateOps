@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ClipboardCopy,
   Flame,
+  GitMerge,
   Scale,
   Sparkles,
   Star,
@@ -31,6 +32,7 @@ interface RightRefereePanelProps {
     replacementMbti?: string
   ) => void;
   onCopyText: (text: string, label: string) => void;
+  onSynthesize?: () => void;
 }
 
 export function RightRefereePanel({
@@ -44,6 +46,7 @@ export function RightRefereePanel({
   onPromote,
   onFireConfirm,
   onCopyText,
+  onSynthesize,
 }: RightRefereePanelProps) {
   const [fireModalOpen, setFireModalOpen] = useState(false);
   const [fireReason, setFireReason] = useState('');
@@ -54,6 +57,7 @@ export function RightRefereePanel({
   const selectedSlot = task?.meta.slots.find((s) => s.slotId === selectedSlotId) ?? null;
   const evaluation = task?.report?.evaluations.find((e) => e.slotId === selectedSlotId) ?? null;
   const completedCount = task ? Object.keys(task.slotOutputs).length : 0;
+  const directSynth = task?.report?.recommendedAction === 'synthesize_directly';
 
   const submitFire = () => {
     if (!selectedSlot) return;
@@ -331,6 +335,20 @@ export function RightRefereePanel({
         )}
 
         <div className="grid grid-cols-1 gap-2">
+          {directSynth && (
+            <>
+              <button
+                onClick={() => onSynthesize?.()}
+                className="w-full py-2.5 px-3 rounded-lg bg-gradient-to-r from-emerald-500/30 to-teal-500/25 hover:from-emerald-500/40 hover:to-teal-500/35 border border-emerald-400/60 text-emerald-100 font-semibold text-sm flex items-center justify-center gap-2 transition-all shadow-sm shadow-emerald-950/40"
+              >
+                <GitMerge className="w-4 h-4 text-emerald-300" />
+                全员达标 · 直接融合
+              </button>
+              <p className="text-[10px] text-emerald-300/80 leading-snug -mt-1">
+                裁判判定全员通过硬性 Rubric，免裁门生效。
+              </p>
+            </>
+          )}
           <button
             onClick={() => selectedSlot && onPromote(selectedSlot.slotId)}
             disabled={
@@ -347,10 +365,14 @@ export function RightRefereePanel({
           <button
             onClick={() => setFireModalOpen((v) => !v)}
             disabled={!selectedSlot || busyAction === 'fire'}
-            className="w-full py-2.5 px-3 rounded-lg bg-gradient-to-r from-rose-600/25 to-red-600/20 hover:from-rose-600/35 hover:to-red-600/30 border border-rose-500/50 text-rose-200 font-semibold text-sm flex items-center justify-center gap-2 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+            className={
+              directSynth
+                ? 'w-full py-1.5 px-3 rounded-lg bg-transparent hover:bg-slate-800/60 border border-slate-600/60 text-slate-400 text-xs flex items-center justify-center gap-1.5 transition-all disabled:opacity-40 disabled:cursor-not-allowed'
+                : 'w-full py-2.5 px-3 rounded-lg bg-gradient-to-r from-rose-600/25 to-red-600/20 hover:from-rose-600/35 hover:to-red-600/30 border border-rose-500/50 text-rose-200 font-semibold text-sm flex items-center justify-center gap-2 transition-all disabled:opacity-40 disabled:cursor-not-allowed'
+            }
           >
-            <Flame className="w-4 h-4 text-rose-400" />
-            {busyAction === 'fire' ? '裁员重抽中…' : '裁员并重抽'}
+            <Flame className={directSynth ? 'w-3.5 h-3.5 text-slate-500' : 'w-4 h-4 text-rose-400'} />
+            {busyAction === 'fire' ? '裁员重抽中…' : directSynth ? '手动裁员重抽（不推荐）' : '裁员并重抽'}
           </button>
         </div>
       </div>

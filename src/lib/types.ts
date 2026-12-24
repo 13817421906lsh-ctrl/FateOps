@@ -166,6 +166,20 @@ export interface AgentSlot {
   updatedAt?: string;
   errorMessage?: string;
   tokenUsage?: TokenUsage;
+  skillId?: string;
+  skillAlias?: string;
+  skillDisplayName?: string;
+}
+
+export interface SkillEmployeeBundle {
+  id: string;
+  displayName: string;
+  anonymousAlias: string;
+  skillDir: string;
+  hasCasebook: boolean;
+  hasVoice: boolean;
+  hasFidelity: boolean;
+  skillCharCount: number;
 }
 
 export interface FiredRecord {
@@ -199,6 +213,8 @@ export interface TaskMeta {
   rubricDispatchFile?: string;
   judgeDispatchFile?: string;
   promoteDispatchFile?: string;
+  skillIds?: string[];
+  anonymizeForReferee?: boolean;
 }
 
 export interface RefereeCheck {
@@ -225,7 +241,11 @@ export interface DivergenceItem {
   refereeNote: string;
 }
 
+export type RecommendedAction = 'synthesize_directly' | 'fire_and_retry';
+
 export interface RefereeReport {
+  recommendedAction?: RecommendedAction;
+  preservedClaims?: string[];
   generatedAt: string;
   evaluations: RefereeEvaluation[];
   consensusPoints: string[];
