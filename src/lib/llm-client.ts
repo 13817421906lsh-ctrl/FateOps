@@ -1,11 +1,18 @@
 import OpenAI from 'openai';
+import { runLocalCliAgent } from './agent-adapters/local-cli';
+import { runWebhookAgent } from './agent-adapters/webhook';
 import {
   hasAnyApiProvider,
   isEnvByokConfigured,
   listPublicProviders,
   resolveProviderConfig,
 } from './providers-store';
-import type { EngineStatus } from './types';
+import type {
+  AgentInvocation,
+  AgentProviderConfig,
+  AgentRunResult,
+  EngineStatus,
+} from './types';
 
 function cleanEnv(value: string | undefined): string {
   return (value ?? '').trim();
@@ -62,10 +69,63 @@ export interface ChatCompletionResult {
   };
 }
 
+export async function executeAgent(
+  config: AgentProviderConfig,
+  invocation: AgentInvocation
+): Promise<AgentRunResult> {
+  if (config.kind === 'local_cli') {
+    return runLocalCliAgent(config, invocation);
+  }
+
+  if (config.kind === 'webhook') {
+    return runWebhookAgent(config, invocation);
+  }
+
+  const startedAt = Date.now();
+  const timeoutMs = invocation.timeoutMs ?? config.timeoutMs ?? 180_000;
+  const client = new OpenAI({
+    baseURL: config.baseUrl,
+    apiKey: config.apiKey || 'ollama',
+    timeout: timeoutMs,
+  });
+
+  const response = await client.chat.completions.create({
+    model: config.model,
+    temperature: config.temperature ?? 0.4,
+    max_tokens: 2400,
+    messages: [
+      { role: 'system', content: invocation.systemPrompt },
+      { role: 'user', content: invocation.userPrompt },
+    ],
+  });
+
+  const content = (response.choices[0]?.message?.content ?? '').trim();
+  return {
+    content,
+    adapterKind: 'openai_compatible',
+    durationMs: Date.now() - startedAt,
+  };
+}
+
 export async function chatCompletion(options: ChatCompletionOptions): Promise<ChatCompletionResult> {
   const resolved = resolveProviderConfig(options.providerId, options.modelTier === 'referee');
   if (!resolved) {
     throw new Error('尚未配置 API Provider，当前处于 App-Bridge 通用文件桥接模式。');
+  }
+
+  if (resolved.kind !== 'openai_compatible') {
+    const res = await executeAgent(resolved.config, {
+      taskId: 'direct',
+      slotId: options.modelTier ?? 'default',
+      systemPrompt: options.systemPrompt,
+      userPrompt: options.userPrompt,
+    });
+    return {
+      content: res.content,
+      model: resolved.model,
+      providerName: resolved.name,
+      tokenUsage: { prompt: 0, completion: 0 },
+    };
   }
 
   const model =

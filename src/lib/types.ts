@@ -296,25 +296,92 @@ export interface RosterFile {
   employees: RosterEmployee[];
 }
 
-export interface LocalProviderConfig {
+export type AgentAdapterKind = 'openai_compatible' | 'local_cli' | 'webhook';
+
+interface BaseAgentConfig {
   id: string;
   name: string;
+  kind: AgentAdapterKind;
+  enabled: boolean;
+  timeoutMs?: number; // default 180_000
+}
+
+export interface OpenAICompatibleAgentConfig extends BaseAgentConfig {
+  kind: 'openai_compatible';
   baseUrl: string;
   apiKey: string;
   model: string;
+  temperature?: number;
   isReferee?: boolean;
-  createdAt: string;
+  createdAt?: string;
 }
+
+export interface LocalCliAgentConfig extends BaseAgentConfig {
+  kind: 'local_cli';
+  command: string;             // e.g. "claude" | "codex" | "python"
+  args: string[];              // e.g. ["-p", "--output-format", "text"]
+  inputMode: 'stdin' | 'file'; // default "stdin"; "file" replaces {{prompt_file}} in args
+  cwd?: string;
+  envAllowlist?: string[];     // only pass allowlisted env vars
+  isReferee?: boolean;
+  createdAt?: string;
+}
+
+export interface WebhookAgentConfig extends BaseAgentConfig {
+  kind: 'webhook';
+  url: string;
+  authHeader?: string;         // e.g. "Bearer sk-xxx"
+  hmacSecret?: string;         // if set, attaches X-FateOps-Signature (sha256=<hex>)
+  responsePath?: string;       // dot-path into JSON response, default "content"
+  isReferee?: boolean;
+  createdAt?: string;
+}
+
+export type AgentProviderConfig =
+  | OpenAICompatibleAgentConfig
+  | LocalCliAgentConfig
+  | WebhookAgentConfig;
+
+export interface AgentInvocation {
+  taskId: string;
+  slotId: string;
+  systemPrompt: string;
+  userPrompt: string;
+  timeoutMs?: number;
+}
+
+export interface AgentRunResult {
+  content: string;
+  adapterKind: AgentAdapterKind;
+  durationMs: number;
+  exitCode?: number;
+  stderrSnippet?: string;
+}
+
+export type LocalProviderConfig = AgentProviderConfig;
 
 export interface PublicProviderSummary {
   id: string;
   name: string;
+  kind: AgentAdapterKind;
+  enabled: boolean;
+  timeoutMs?: number;
   baseUrl: string;
   model: string;
   hasApiKey: boolean;
   maskedApiKey: string;
   source: 'local' | 'env';
   isReferee?: boolean;
+  command?: string;
+  args?: string[];
+  inputMode?: 'stdin' | 'file';
+  cwd?: string;
+  envAllowlist?: string[];
+  url?: string;
+  hasAuthHeader?: boolean;
+  maskedAuthHeader?: string;
+  hasHmacSecret?: boolean;
+  responsePath?: string;
 }
 
 export interface EngineStatus {

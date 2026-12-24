@@ -3,7 +3,7 @@ import path from 'path';
 import { NextRequest, NextResponse } from 'next/server';
 import { buildAgentsDispatchCommand, buildSkillSystemPrompt, writeSlotDispatchFiles } from '@/lib/bridge-engine';
 import { assembleAgentSystemPrompt } from '@/lib/gacha-engine';
-import { chatCompletion, isByokConfigured } from '@/lib/llm-client';
+import { executeAgent, isByokConfigured, resolveModel } from '@/lib/llm-client';
 import {
   ensureTaskMeta,
   getTaskDir,
@@ -12,6 +12,8 @@ import {
   saveTaskMeta,
   syncTaskFromDisk,
 } from '@/lib/fs-store';
+import { resolveProviderConfig } from '@/lib/providers-store';
+import type { AgentProviderConfig } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -117,24 +119,46 @@ export async function POST(
           }
         }
 
+        const resolved = resolveProviderConfig(slot.providerId, false);
+        if (!resolved) {
+          throw new Error('尚未配置可用执行器，请在右上角 BYOM 抽屉中添加 API / CLI / Webhook。');
+        }
+
         const modelTier = emp?.modelTier === 'strong' || slot.stars >= 3 ? 'strong' : 'default';
-        const completion = await chatCompletion({
+        let execConfig: AgentProviderConfig = resolved.config;
+        if (execConfig.kind === 'openai_compatible') {
+          const resolvedModel =
+            modelTier === 'strong' && resolved.source === 'env'
+              ? resolveModel('strong', slot.providerId)
+              : execConfig.model;
+          execConfig = {
+            ...execConfig,
+            model: resolvedModel,
+            temperature: slot.effectiveTemperature,
+          };
+        }
+
+        const runResult = await executeAgent(execConfig, {
+          taskId: id,
+          slotId: slot.slotId,
           systemPrompt,
           userPrompt: currentDetail.briefContent,
-          modelTier,
-          providerId: slot.providerId,
-          temperature: slot.effectiveTemperature,
-          maxTokens: modelTier === 'strong' ? 3200 : 2200,
         });
 
         const outPath = path.join(taskDir, slot.outputFile);
         fs.mkdirSync(path.dirname(outPath), { recursive: true });
-        fs.writeFileSync(outPath, `${completion.content}\n`, 'utf-8');
+        fs.writeFileSync(outPath, `${runResult.content}\n`, 'utf-8');
+
+        const providerLabel =
+          execConfig.kind === 'openai_compatible'
+            ? `${execConfig.name} · ${execConfig.model}`
+            : execConfig.kind === 'local_cli'
+              ? `${execConfig.name} · CLI(${execConfig.command})`
+              : `${execConfig.name} · Webhook`;
 
         return {
           slotId: slot.slotId,
-          tokenUsage: completion.tokenUsage,
-          providerLabel: `${completion.providerName} · ${completion.model}`,
+          providerLabel,
         };
       })
     );
@@ -144,7 +168,6 @@ export async function POST(
       const settled = results[i];
       if (settled.status === 'fulfilled') {
         slot.status = 'completed';
-        slot.tokenUsage = settled.value.tokenUsage;
         slot.providerLabel = settled.value.providerLabel;
         slot.updatedAt = new Date().toISOString();
         slot.errorMessage = undefined;
