@@ -31,6 +31,9 @@ tsconfig.tsbuildinfo
 /roster/skills/*/
 !/roster/skills/.gitkeep
 
+# Isolated git worktree sandboxes (v0.3b)
+.worktrees/
+
 # Logs & OS
 npm-debug.log*
 .DS_Store

@@ -1,5 +1,7 @@
-import fs from 'fs';
-import path from 'path';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+import path from 'node:path';
 import {
   buildAgentsDispatchCommand,
   buildHandoffDispatchCommand,
@@ -22,11 +24,14 @@ import type {
   DispatchCommands,
   DispatchFileInfo,
   HandoffFileInfo,
+  OrchestrationPlan,
   RefereeReport,
   RosterFile,
   RubricItem,
+  SubtaskFeedback,
   TaskDetailResponse,
   TaskMeta,
+  TaskMode,
   TaskSummary,
   TraitsDB,
 } from './types';
@@ -123,6 +128,7 @@ export function ensureTaskMeta(taskId: string): TaskMeta {
   const metaPath = path.join(taskDir, 'meta.json');
   if (fs.existsSync(metaPath)) {
     const meta = readJsonFile<TaskMeta>(metaPath);
+    meta.mode = meta.mode === 'orchestrate' ? 'orchestrate' : 'race';
     if (!Array.isArray(meta.slots)) meta.slots = [];
     if (!Array.isArray(meta.firedHistory)) meta.firedHistory = [];
     if (!Array.isArray(meta.rubric)) meta.rubric = [];
@@ -140,6 +146,7 @@ export function ensureTaskMeta(taskId: string): TaskMeta {
   const meta: TaskMeta = {
     id: taskId,
     title,
+    mode: 'race',
     status: 'created',
     createdAt,
     slotCount: 3,
@@ -182,6 +189,7 @@ export function createTaskWorkspace(params: {
   briefText: string;
   slotCount: number;
   rubric: RubricItem[];
+  mode?: TaskMode;
   presetId?: string;
   presetName?: string;
   recommendedMbti?: string[];
@@ -192,6 +200,9 @@ export function createTaskWorkspace(params: {
   fs.mkdirSync(path.join(taskDir, 'agents'), { recursive: true });
   fs.mkdirSync(path.join(taskDir, 'handoffs'), { recursive: true });
   fs.mkdirSync(path.join(taskDir, 'dispatch'), { recursive: true });
+  if (params.mode === 'orchestrate') {
+    fs.mkdirSync(path.join(taskDir, 'subtasks'), { recursive: true });
+  }
 
   const briefContent = formatBriefMarkdown(params.title, params.briefText, params.rubric);
   fs.writeFileSync(path.join(taskDir, 'brief.md'), briefContent, 'utf-8');
@@ -201,6 +212,7 @@ export function createTaskWorkspace(params: {
   const meta: TaskMeta = {
     id: taskId,
     title: params.title,
+    mode: params.mode === 'orchestrate' ? 'orchestrate' : 'race',
     status: 'created',
     createdAt: new Date().toISOString(),
     slotCount: Math.max(2, Math.min(4, params.slotCount || 3)),
@@ -536,6 +548,7 @@ export function listTasks(): TaskSummary[] {
       summaries.push({
         id: detail.meta.id,
         title: detail.meta.title,
+        mode: detail.meta.mode ?? 'race',
         status: detail.meta.status,
         slotCount: detail.meta.slotCount,
         activeSlots: detail.meta.slots.length,
@@ -551,4 +564,160 @@ export function listTasks(): TaskSummary[] {
     }
   }
   return summaries;
+}
+
+// --- v0.3b Orca Coordinator DAG Storage & Concurrency Helpers ---
+
+const planLocks = new Map<string, Promise<unknown>>();
+
+export async function withPlanLock<T>(taskId: string, fn: () => Promise<T>): Promise<T> {
+  const key = sanitizeTaskId(taskId);
+  const prev = planLocks.get(key) ?? Promise.resolve();
+  let releaseCurrent!: () => void;
+  const current = new Promise<void>((resolve) => {
+    releaseCurrent = resolve;
+  });
+  const tail = prev.then(() => current, () => current);
+  planLocks.set(key, tail);
+
+  await prev.catch(() => {});
+  try {
+    return await fn();
+  } finally {
+    releaseCurrent();
+    if (planLocks.get(key) === tail) {
+      planLocks.delete(key);
+    }
+  }
+}
+
+export async function writeJsonAtomic(filePath: string, data: unknown): Promise<void> {
+  await fsp.mkdir(path.dirname(filePath), { recursive: true });
+  const tmpPath = `${filePath}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+  const payload = `${JSON.stringify(data, null, 2)}
+`;
+  await fsp.writeFile(tmpPath, payload, 'utf-8');
+  try {
+    await fsp.rename(tmpPath, filePath);
+  } catch (err) {
+    // Windows fallback when destination is momentarily locked
+    await fsp.copyFile(tmpPath, filePath).catch(() => {
+      throw err;
+    });
+    await fsp.rm(tmpPath, { force: true }).catch(() => {});
+  }
+}
+
+export function resolveTaskDir(taskId: string, workspacesRoot: string = WORKSPACES_DIR): string {
+  return path.join(workspacesRoot, sanitizeTaskId(taskId));
+}
+
+export function sanitizeSubtaskId(subtaskId: string): string {
+  if (!/^[a-zA-Z0-9_-]+$/.test(subtaskId)) {
+    throw new Error(`非法的子任务 ID：${subtaskId}`);
+  }
+  return subtaskId;
+}
+
+export function getPlanPath(taskId: string, workspacesRoot: string = WORKSPACES_DIR): string {
+  return path.join(resolveTaskDir(taskId, workspacesRoot), 'plan.json');
+}
+
+export function getSubtaskDir(
+  taskId: string,
+  subtaskId: string,
+  workspacesRoot: string = WORKSPACES_DIR
+): string {
+  return path.join(
+    resolveTaskDir(taskId, workspacesRoot),
+    'subtasks',
+    sanitizeSubtaskId(subtaskId)
+  );
+}
+
+export function readOrchestrationPlan(
+  taskId: string,
+  workspacesRoot: string = WORKSPACES_DIR
+): OrchestrationPlan | null {
+  const planPath = getPlanPath(taskId, workspacesRoot);
+  if (!fs.existsSync(planPath)) return null;
+  return readJsonFile<OrchestrationPlan>(planPath);
+}
+
+export async function saveOrchestrationPlan(
+  taskId: string,
+  plan: OrchestrationPlan,
+  workspacesRoot: string = WORKSPACES_DIR
+): Promise<void> {
+  plan.updatedAt = new Date().toISOString();
+  await writeJsonAtomic(getPlanPath(taskId, workspacesRoot), plan);
+}
+
+export function readSubtaskTextFile(
+  taskId: string,
+  subtaskId: string,
+  filename: 'output.md' | 'summary.md' | 'handoff.md',
+  workspacesRoot: string = WORKSPACES_DIR
+): string | null {
+  const filePath = path.join(getSubtaskDir(taskId, subtaskId, workspacesRoot), filename);
+  if (!fs.existsSync(filePath)) return null;
+  return fs.readFileSync(filePath, 'utf-8');
+}
+
+export async function writeSubtaskTextFile(
+  taskId: string,
+  subtaskId: string,
+  filename: 'output.md' | 'summary.md' | 'handoff.md',
+  content: string,
+  workspacesRoot: string = WORKSPACES_DIR
+): Promise<string> {
+  const filePath = path.join(getSubtaskDir(taskId, subtaskId, workspacesRoot), filename);
+  await fsp.mkdir(path.dirname(filePath), { recursive: true });
+  await fsp.writeFile(filePath, content, 'utf-8');
+  return filePath;
+}
+
+export function readSubtaskFeedback(
+  taskId: string,
+  subtaskId: string,
+  workspacesRoot: string = WORKSPACES_DIR
+): SubtaskFeedback[] {
+  const filePath = path.join(getSubtaskDir(taskId, subtaskId, workspacesRoot), 'feedback.json');
+  if (!fs.existsSync(filePath)) return [];
+  try {
+    const data = readJsonFile<SubtaskFeedback[]>(filePath);
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function writeSubtaskFeedback(
+  taskId: string,
+  subtaskId: string,
+  items: SubtaskFeedback[],
+  workspacesRoot: string = WORKSPACES_DIR
+): Promise<void> {
+  const filePath = path.join(getSubtaskDir(taskId, subtaskId, workspacesRoot), 'feedback.json');
+  await writeJsonAtomic(filePath, items);
+}
+
+export function readFinalOutput(
+  taskId: string,
+  workspacesRoot: string = WORKSPACES_DIR
+): string | null {
+  const filePath = path.join(resolveTaskDir(taskId, workspacesRoot), 'final_output.md');
+  if (!fs.existsSync(filePath)) return null;
+  return fs.readFileSync(filePath, 'utf-8');
+}
+
+export async function writeFinalOutput(
+  taskId: string,
+  content: string,
+  workspacesRoot: string = WORKSPACES_DIR
+): Promise<string> {
+  const filePath = path.join(resolveTaskDir(taskId, workspacesRoot), 'final_output.md');
+  await fsp.mkdir(path.dirname(filePath), { recursive: true });
+  await fsp.writeFile(filePath, content, 'utf-8');
+  return filePath;
 }

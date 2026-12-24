@@ -137,6 +137,8 @@ export interface RubricItem {
 
 export type SlotStatus = 'pending' | 'dispatched' | 'running' | 'completed' | 'error';
 
+export type TaskMode = 'race' | 'orchestrate';
+
 export type TaskStatus = 'created' | 'recruited' | 'dispatched' | 'running' | 'completed' | 'judged' | 'promoted';
 
 export interface TokenUsage {
@@ -197,6 +199,7 @@ export interface FiredRecord {
 export interface TaskMeta {
   id: string;
   title: string;
+  mode?: TaskMode;
   status: TaskStatus;
   createdAt: string;
   updatedAt?: string;
@@ -413,6 +416,7 @@ export interface DispatchFileInfo {
 export interface TaskSummary {
   id: string;
   title: string;
+  mode?: TaskMode;
   status: TaskStatus;
   slotCount: number;
   activeSlots: number;
@@ -446,4 +450,57 @@ export interface TaskDetailResponse {
   dispatchCommands: DispatchCommands;
   taskDir: string;
   syncedAt: string;
+}
+
+export type SubtaskStatus =
+  | 'queued'
+  | 'working'
+  | 'review'
+  | 'revise_requested'
+  | 'done'
+  | 'stale'
+  | 'failed';
+
+export interface SubtaskFeedback {
+  id: string;
+  comment: string;
+  createdAt: string;
+  resolved?: boolean;
+}
+
+export interface WorktreeSandboxInfo {
+  taskId: string;
+  slotId: string;
+  worktreeDir: string;
+  branchOrCommit: string;
+  createdAt: string;
+}
+
+export interface SubtaskNode {
+  id: string;
+  title: string;
+  objective: string;
+  dependsOn: string[];
+  rubric: RubricItem[];
+  suggestedMbti?: string;
+  providerId?: string;
+  skillId?: string;
+  status: SubtaskStatus;
+  attempt: number;
+  revisionCount: number;
+  maxRevisions: number;
+  lastError?: string;
+  updatedAt?: string;
+  worktree?: WorktreeSandboxInfo;
+}
+
+export interface OrchestrationPlan {
+  taskId: string;
+  schemaVersion: string;
+  maxConcurrency: number;
+  generatedAt: string;
+  updatedAt: string;
+  coordinatorNotes?: string;
+  subtasks: SubtaskNode[];
+  finalOutputReady?: boolean;
 }

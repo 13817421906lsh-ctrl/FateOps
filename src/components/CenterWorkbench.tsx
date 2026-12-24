@@ -19,6 +19,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { OrchestrationBoard } from '@/components/OrchestrationBoard';
 import { parseStructuredSections } from '@/lib/markdown-sections';
 import type { EngineStatus, PublicProviderSummary, TaskDetailResponse, TraitsDB } from '@/lib/types';
 
@@ -178,6 +179,10 @@ export function CenterWorkbench({
         <p className="text-sm">请在左侧选择任务工作区，或点击「新建任务」开始调度。</p>
       </main>
     );
+  }
+
+  if (task.meta.mode === 'orchestrate') {
+    return <OrchestrationBoard task={task} providers={providers} />;
   }
 
   const totalSlots = task.meta.slots.length;

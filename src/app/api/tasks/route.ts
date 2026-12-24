@@ -21,6 +21,7 @@ export async function POST(req: NextRequest) {
     const body = (await req.json()) as {
       title?: string;
       briefText?: string;
+      mode?: 'race' | 'orchestrate';
       slotCount?: number;
       presetId?: string;
       customRubric?: string[] | string;
@@ -61,6 +62,7 @@ export async function POST(req: NextRequest) {
     const meta = createTaskWorkspace({
       title,
       briefText,
+      mode: body.mode === 'orchestrate' ? 'orchestrate' : 'race',
       slotCount,
       rubric,
       presetId,

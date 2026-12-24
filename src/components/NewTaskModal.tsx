@@ -2,7 +2,7 @@
 
 import { Plus, Sparkles, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { SkillEmployeeBundle, TraitsDB } from '@/lib/types';
+import type { SkillEmployeeBundle, TaskMode, TraitsDB } from '@/lib/types';
 
 interface NewTaskModalProps {
   open: boolean;
@@ -12,6 +12,7 @@ interface NewTaskModalProps {
   onSubmit: (payload: {
     title: string;
     briefText: string;
+    mode: TaskMode;
     slotCount: number;
     presetId?: string;
     customRubric: string;
@@ -23,6 +24,7 @@ interface NewTaskModalProps {
 export function NewTaskModal({ open, busy, traits, onClose, onSubmit }: NewTaskModalProps) {
   const [title, setTitle] = useState('');
   const [briefText, setBriefText] = useState('');
+  const [mode, setMode] = useState<TaskMode>('race');
   const [slotCount, setSlotCount] = useState(3);
   const [presetId, setPresetId] = useState<string>('');
   const [customRubric, setCustomRubric] = useState('');
@@ -56,12 +58,14 @@ export function NewTaskModal({ open, busy, traits, onClose, onSubmit }: NewTaskM
     onSubmit({
       title: title.trim(),
       briefText: briefText.trim(),
+      mode,
       slotCount,
       presetId: presetId || undefined,
       customRubric,
       skillIds,
       anonymizeForReferee: anonymize,
     });
+    setMode('race');
     setSkillIds([]);
     setAnonymize(false);
     setTitle('');
@@ -88,6 +92,40 @@ export function NewTaskModal({ open, busy, traits, onClose, onSubmit }: NewTaskM
         </div>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4 overflow-y-auto">
+          <div>
+            <label className="block text-xs font-medium text-slate-300 mb-1.5">编排模式</label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setMode('race')}
+                className={`text-left rounded-lg border p-2.5 transition-colors ${
+                  mode === 'race'
+                    ? 'bg-sky-500/15 border-sky-400/60 text-sky-100'
+                    : 'bg-[#0B0F17] border-slate-800 text-slate-300 hover:border-slate-700'
+                }`}
+              >
+                <div className="text-xs font-semibold">Same-Task Race（Race）</div>
+                <div className="text-[11px] text-slate-400 mt-0.5">
+                  多工位同题赛马 + 盲审裁判淘汰融合
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode('orchestrate')}
+                className={`text-left rounded-lg border p-2.5 transition-colors ${
+                  mode === 'orchestrate'
+                    ? 'bg-emerald-500/15 border-emerald-400/60 text-emerald-100'
+                    : 'bg-[#0B0F17] border-slate-800 text-slate-300 hover:border-slate-700'
+                }`}
+              >
+                <div className="text-xs font-semibold">Coordinator DAG（Orca）</div>
+                <div className="text-[11px] text-slate-400 mt-0.5">
+                  自动拆解有向无环子任务图，按依赖并行调度与验收
+                </div>
+              </button>
+            </div>
+          </div>
+
           <div>
             <label className="block text-xs font-medium text-slate-300 mb-1.5">任务标题 *</label>
             <input

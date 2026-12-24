@@ -158,6 +158,7 @@ export default function FateOpsConsolePage() {
   const handleCreateTask = async (payload: {
     title: string;
     briefText: string;
+    mode?: 'race' | 'orchestrate';
     slotCount: number;
     presetId?: string;
     customRubric: string;
