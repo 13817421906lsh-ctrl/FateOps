@@ -48,6 +48,11 @@ const FORBIDDEN_RULES = [
     match: (p) => /^roster\/bundles\/.+/.test(p) && p !== 'roster/bundles/.gitkeep',
     fix: (p) => `git reset HEAD -- "${p}"`,
   },
+  {
+    label: 'Local private agent twin (roster/twins/*/)',
+    match: (p) => /^roster\/twins\/.+/.test(p) && p !== 'roster/twins/.gitkeep',
+    fix: (p) => `git reset HEAD -- "${p}"`,
+  },
 ];
 
 export function checkGitStatusHygiene(statusOutput) {

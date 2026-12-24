@@ -1,18 +1,35 @@
 'use client';
 
-import { PlayCircle, Radio, RefreshCw, RotateCcw, Settings, Sparkles, Zap } from 'lucide-react';
+import {
+  FlaskConical,
+  Globe,
+  PlayCircle,
+  Radio,
+  RefreshCw,
+  RotateCcw,
+  Settings,
+  Sparkles,
+  Users,
+  Zap,
+} from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { AgentsDrawer } from '@/components/AgentsDrawer';
 import { ArenaModal } from '@/components/ArenaModal';
 import { CenterWorkbench, type CenterTab } from '@/components/CenterWorkbench';
+import { CreateTwinModal } from '@/components/CreateTwinModal';
 import { GachaCardModal, type RecruitSlotConfig } from '@/components/GachaCardModal';
 import { LeftSidebar } from '@/components/LeftSidebar';
 import { NewTaskModal } from '@/components/NewTaskModal';
 import { RightRefereePanel } from '@/components/RightRefereePanel';
+import { TalentDirectory } from '@/components/TalentDirectory';
+import { TwinHirePanel } from '@/components/TwinHirePanel';
+import { UI_COPY } from '@/lib/i18n';
 import type {
   AgentSlot,
   ArenaBenchmarkCase,
   EngineStatus,
+  Locale,
+  PublicAgentTwinSummary,
   PublicProviderSummary,
   RosterEmployee,
   TaskDetailResponse,
@@ -21,6 +38,14 @@ import type {
 } from '@/lib/types';
 
 export default function FateOpsConsolePage() {
+  const [locale, setLocale] = useState<Locale>('zh');
+  const [viewMode, setViewMode] = useState<'talent' | 'lab'>('talent');
+  const [twins, setTwins] = useState<PublicAgentTwinSummary[]>([]);
+  const [twinsLoading, setTwinsLoading] = useState(true);
+  const [createTwinOpen, setCreateTwinOpen] = useState(false);
+  const [editingTwin, setEditingTwin] = useState<PublicAgentTwinSummary | null>(null);
+  const [hiringTwin, setHiringTwin] = useState<PublicAgentTwinSummary | null>(null);
+
   const [engineStatus, setEngineStatus] = useState<EngineStatus | null>(null);
   const [providers, setProviders] = useState<PublicProviderSummary[]>([]);
   const [agentsDrawerOpen, setAgentsDrawerOpen] = useState(false);
@@ -99,6 +124,42 @@ export default function FateOpsConsolePage() {
     setRoster(data.employees ?? []);
   }, []);
 
+  const loadTwins = useCallback(async () => {
+    setTwinsLoading(true);
+    try {
+      const res = await fetch('/api/twins', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = (await res.json()) as { twins: PublicAgentTwinSummary[] };
+      const list = data.twins ?? [];
+      setTwins(list);
+      setHiringTwin((prev) => (prev ? list.find((item) => item.id === prev.id) ?? prev : null));
+    } finally {
+      setTwinsLoading(false);
+    }
+  }, []);
+
+  // Restore persisted UI language
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem('fateops_locale');
+      if (saved === 'en' || saved === 'zh') setLocale(saved);
+    } catch {
+      // Ignore storage access failures
+    }
+  }, []);
+
+  const handleToggleLocale = useCallback(() => {
+    setLocale((prev) => {
+      const next: Locale = prev === 'zh' ? 'en' : 'zh';
+      try {
+        window.localStorage.setItem('fateops_locale', next);
+      } catch {
+        // Ignore storage access failures
+      }
+      return next;
+    });
+  }, []);
+
   // Initial bootstrap
   useEffect(() => {
     async function init() {
@@ -109,6 +170,7 @@ export default function FateOpsConsolePage() {
           fetch('/api/traits', { cache: 'no-store' }),
           fetch('/api/roster', { cache: 'no-store' }),
           loadTasks(),
+          loadTwins(),
         ]);
 
         if (statusRes.ok) setEngineStatus((await statusRes.json()) as EngineStatus);
@@ -133,7 +195,7 @@ export default function FateOpsConsolePage() {
       }
     }
     void init();
-  }, [loadTaskDetail, loadTasks]);
+  }, [loadTaskDetail, loadTasks, loadTwins]);
 
   // Live App-Bridge polling every 3s when tab is visible
   useEffect(() => {
@@ -152,10 +214,40 @@ export default function FateOpsConsolePage() {
   };
 
   const handleManualSync = async () => {
-    await loadTasks();
+    await Promise.all([loadTwins(), loadTasks(), loadRoster()]);
     if (activeTaskId) await loadTaskDetail(activeTaskId);
-    await loadRoster();
-    showToast('已扫描本地 workspaces/ 与 roster/', 'info');
+    showToast(
+      locale === 'zh'
+        ? '已同步本地 Agent 分身库、workspaces/ 与 roster/'
+        : 'Synced local Agent Twins, workspaces/, and roster/',
+      'info'
+    );
+  };
+
+  const handleTwinSaved = (saved: PublicAgentTwinSummary) => {
+    setTwins((prev) => {
+      const idx = prev.findIndex((item) => item.id === saved.id);
+      if (idx >= 0) {
+        const copy = [...prev];
+        copy[idx] = saved;
+        return copy;
+      }
+      return [saved, ...prev];
+    });
+    setHiringTwin((prev) => (prev?.id === saved.id ? saved : prev));
+    setCreateTwinOpen(false);
+    setEditingTwin(null);
+    showToast(
+      locale === 'zh'
+        ? `已保存分身：${saved.name}`
+        : `Saved twin: ${saved.name}`,
+      'ok'
+    );
+  };
+
+  const handleTwinUpdated = (updated: PublicAgentTwinSummary) => {
+    setTwins((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+    setHiringTwin(updated);
   };
 
   const handleCreateTask = async (payload: {
@@ -502,29 +594,58 @@ export default function FateOpsConsolePage() {
     showToast('已从 SSR 员工库移除', 'info');
   };
 
+  const copy = UI_COPY[locale];
+
   return (
     <div className="h-screen flex flex-col bg-[#0B0F17] text-slate-100 overflow-hidden">
-      {/* Top IDE Status Bar */}
-      <header className="h-11 shrink-0 px-4 border-b border-slate-800/90 bg-[#0A0E16] flex items-center justify-between gap-4">
+      {/* Top Navigation & Status Bar */}
+      <header className="h-12 shrink-0 px-4 border-b border-slate-800/90 bg-[#0A0E16] flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <div className="w-6 h-6 rounded-md bg-gradient-to-br from-amber-400/30 to-sky-500/30 border border-amber-400/40 flex items-center justify-center">
               <Sparkles className="w-3.5 h-3.5 text-amber-300" />
             </div>
             <span className="font-mono font-bold text-sm tracking-tight text-slate-100">
               FateOps
             </span>
-            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">
-              v0.2
+            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/35">
+              v1.0
             </span>
           </div>
-          <span className="hidden md:inline text-xs text-slate-500 truncate">
-            盲盒招人，不行就裁，赢家升星
+
+          {/* Primary View Mode Switcher: Talent Hub (default) vs Lab */}
+          <div className="inline-flex items-center rounded-lg bg-slate-900/90 border border-slate-800 p-0.5 shrink-0">
+            <button
+              onClick={() => setViewMode('talent')}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+                viewMode === 'talent'
+                  ? 'bg-sky-500/20 text-sky-200 border border-sky-500/40'
+                  : 'text-slate-400 hover:text-slate-200 border border-transparent'
+              }`}
+            >
+              <Users className="w-3.5 h-3.5" />
+              {copy.navTalentHub}
+            </button>
+            <button
+              onClick={() => setViewMode('lab')}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+                viewMode === 'lab'
+                  ? 'bg-amber-500/20 text-amber-200 border border-amber-500/40'
+                  : 'text-slate-400 hover:text-slate-200 border border-transparent'
+              }`}
+            >
+              <FlaskConical className="w-3.5 h-3.5" />
+              {copy.navLab}
+            </button>
+          </div>
+
+          <span className="hidden xl:inline text-xs text-slate-500 truncate">
+            {copy.brandSubtitle}
           </span>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          {activeTaskId === 'task_000_demo' && (
+          {viewMode === 'lab' && activeTaskId === 'task_000_demo' && (
             <>
               <button
                 onClick={() => handleDemoAction('load')}
@@ -548,25 +669,35 @@ export default function FateOpsConsolePage() {
           )}
 
           {engineStatus?.hasByok ? (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-[11px] font-mono text-emerald-300">
+            <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-[11px] font-mono text-emerald-300">
               <Zap className="w-3 h-3" />
-              BYOM API Mode
-              {engineStatus.providerCount > 0 ? ` · ${engineStatus.providerCount} Provider` : ''}
+              BYOM
+              {engineStatus.providerCount > 0 ? ` · ${engineStatus.providerCount}` : ''}
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-500/15 border border-sky-500/35 text-[11px] font-mono text-sky-300">
+            <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-500/15 border border-sky-500/35 text-[11px] font-mono text-sky-300">
               <Radio className="w-3 h-3 animate-pulse" />
-              App-Bridge (Any AI · $0)
+              Local Preview · $0
             </span>
           )}
 
+          {/* Prominent Bilingual ZH / EN Toggle */}
+          <button
+            onClick={handleToggleLocale}
+            title={locale === 'zh' ? 'Switch to English' : '切换为中文'}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/40 text-[11px] font-mono font-semibold text-indigo-200 transition-colors"
+          >
+            <Globe className="w-3.5 h-3.5 text-indigo-300" />
+            {locale === 'zh' ? '中文 / EN' : 'EN / 中文'}
+          </button>
+
           <button
             onClick={() => setAgentsDrawerOpen(true)}
-            title="配置多个 OpenAI 兼容 Provider 实现混编赛马"
+            title={locale === 'zh' ? '配置 OpenAI / Claude / DeepSeek 兼容执行器' : 'Configure OpenAI-compatible providers'}
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-[11px] font-mono text-slate-200 transition-colors"
           >
             <Settings className="w-3 h-3 text-sky-300" />
-            Agents
+            {copy.agentsBtn}
             {providers.length > 0 && (
               <span className="px-1 rounded bg-emerald-500/20 text-emerald-300 text-[9px]">
                 {providers.length}
@@ -576,16 +707,42 @@ export default function FateOpsConsolePage() {
 
           <button
             onClick={handleManualSync}
-            title="立即扫描本地 workspaces/ 目录"
+            title={locale === 'zh' ? '同步本地分身库与工作区' : 'Sync local twins & workspaces'}
             className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-[11px] font-mono text-slate-300 transition-colors"
           >
             <RefreshCw className="w-3 h-3" />
-            刷新
+            {copy.refreshBtn}
           </button>
         </div>
       </header>
 
-      {/* Orca-Style 3-Pane Console */}
+      {/* Primary View: Talent Directory / 1-on-1 Hire Panel OR Legacy Lab Console */}
+      {viewMode === 'talent' ? (
+        hiringTwin ? (
+          <TwinHirePanel
+            twin={hiringTwin}
+            locale={locale}
+            onBack={() => setHiringTwin(null)}
+            onTwinUpdated={handleTwinUpdated}
+            onNotify={showToast}
+          />
+        ) : (
+          <TalentDirectory
+            twins={twins}
+            locale={locale}
+            loading={twinsLoading}
+            onCreateTwin={() => {
+              setEditingTwin(null);
+              setCreateTwinOpen(true);
+            }}
+            onEditTwin={(twin) => {
+              setEditingTwin(twin);
+              setCreateTwinOpen(true);
+            }}
+            onHireTwin={(twin) => setHiringTwin(twin)}
+          />
+        )
+      ) : (
       <div className="flex-1 min-h-0 flex overflow-hidden">
         <LeftSidebar
           tasks={tasks}
@@ -649,8 +806,20 @@ export default function FateOpsConsolePage() {
           onSynthesize={() => setActiveTab('final')}
         />
       </div>
+      )}
 
       {/* Modals */}
+      <CreateTwinModal
+        open={createTwinOpen}
+        locale={locale}
+        editingTwin={editingTwin}
+        providers={providers}
+        onClose={() => {
+          setCreateTwinOpen(false);
+          setEditingTwin(null);
+        }}
+        onSaved={handleTwinSaved}
+      />
       <NewTaskModal
         open={newTaskOpen}
         busy={busyAction === 'create-task'}

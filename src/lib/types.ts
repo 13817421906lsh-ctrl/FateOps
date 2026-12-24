@@ -588,3 +588,159 @@ export interface ArenaRunRecord {
   resultHash: string;
   recordedAt: string;
 }
+
+// v1.0-pivot — Bilingual (ZH/EN) Agent Digital Twin Directory & User-Rating Promotion
+export type Locale = 'zh' | 'en';
+
+export type TwinCapabilityLevel = 'L1' | 'L2' | 'L3' | 'L4' | 'L5';
+
+export type TwinAgeStage = 'early_career' | 'mid_career' | 'veteran';
+
+export type TwinBloodType = 'A' | 'B' | 'AB' | 'O' | 'Unknown';
+
+export type TwinVisibility = 'private' | 'public';
+
+export interface PersonaEvolutionEntry {
+  updatedAt: string;
+  age?: number;
+  mbti?: string;
+  note?: string;
+}
+
+export interface AgentTwinReview {
+  id: string;
+  reviewerType: 'creator_self' | 'employer';
+  stars: 1 | 2 | 3 | 4 | 5;
+  dimensions: string[];
+  comment: string;
+  taskSummary?: string;
+  createdAt: string;
+}
+
+export interface AgentTwinStats {
+  selfRatingAvg: number | null;
+  selfReviewCount: number;
+  employerRatingAvg: number | null;
+  employerReviewCount: number;
+  completedJobs: number;
+  starTier: 1 | 2 | 3 | 4 | 5;
+  isGoldEmployee: boolean;
+}
+
+export type TwinSourceKind = 'in_app' | 'distilled_bundle' | 'distilled_skill_md';
+
+export interface AgentTwinProfile {
+  id: string;
+  name: string;
+  tagline: string;
+  visibility: TwinVisibility;
+  isDemo?: boolean;
+  sourceKind?: TwinSourceKind;
+  coreChecksumSha256?: string;
+  createdAt: string;
+  updatedAt: string;
+
+  // Professional Layer
+  industryId: string;
+  professionId: string;
+  capabilityLevel: TwinCapabilityLevel;
+  specialties: string[];
+  systemInstructions: string;
+
+  // Backend Binding
+  providerId?: string;
+  bundleId?: string;
+
+  // Innate & Dynamic Persona Layer
+  birthday?: string; // YYYY-MM-DD (masked when public & maskBirthDate=true)
+  maskBirthDate: boolean;
+  zodiac?: string;
+  bloodType?: TwinBloodType;
+  bazi?: string;
+  age?: number;
+  ageStage?: TwinAgeStage;
+  currentMbti?: string;
+  personaEvolutionLog?: PersonaEvolutionEntry[];
+
+  // User-Rating & Gold Promotion Layer
+  reviews: AgentTwinReview[];
+  stats: AgentTwinStats;
+}
+
+// v1.0.1 — Public Manifest vs. Protected Core Isolation
+export type PublicAgentTwinSummary = Omit<
+  AgentTwinProfile,
+  'systemInstructions' | 'providerId' | 'bundleId'
+> & {
+  hasProtectedCore: boolean;
+  hasBundleAttached: boolean;
+};
+
+export interface FatePackageManifestPreview {
+  formatVersion: 'fatepkg-manifest-1.0';
+  twinId: string;
+  name: string;
+  tagline: string;
+  visibility: TwinVisibility;
+  sourceKind: TwinSourceKind;
+  industryId: string;
+  professionId: string;
+  capabilityLevel: TwinCapabilityLevel;
+  specialties: string[];
+  persona: {
+    age?: number;
+    ageStage?: TwinAgeStage;
+    currentMbti?: string;
+    zodiac?: string;
+    bloodType?: TwinBloodType;
+    bazi?: string;
+  };
+  stats: AgentTwinStats;
+  coreChecksumSha256: string;
+  encryptionReady: true;
+  exportedAt: string;
+}
+
+export interface FatePackageCoreIntegrity {
+  twinId: string;
+  computedChecksumSha256: string;
+  recordedChecksumSha256: string | null;
+  valid: boolean;
+}
+
+// v1.0.1 — Lease-Ready Hire Gateway
+export type TwinLeaseMode = 'local_free' | 'per_task' | 'monthly_lease';
+
+export interface TwinLeaseOverride {
+  mode?: TwinLeaseMode;
+  expiresAt?: string;
+  revoked?: boolean;
+  remainingRuns?: number;
+}
+
+export interface TwinHireLeaseContext {
+  employerId?: string;
+  now?: Date;
+  leaseOverride?: TwinLeaseOverride;
+}
+
+export interface TwinLeaseCheckResult {
+  allowed: boolean;
+  mode: TwinLeaseMode;
+  expiresAt?: string;
+  reason?: string;
+}
+
+export interface AgentTwinFilter {
+  industry?: string;
+  profession?: string;
+  level?: TwinCapabilityLevel | '';
+  mbti?: string;
+  zodiac?: string;
+  bloodType?: TwinBloodType | '';
+  minAge?: number;
+  maxAge?: number;
+  goldOnly?: boolean;
+  q?: string;
+  includePrivate?: boolean;
+}
