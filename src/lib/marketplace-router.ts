@@ -227,9 +227,14 @@ export async function executeTwinViaCoreOrUpstream(
   };
 }
 
+export interface OpenAiChatMessageContentPart {
+  type?: string;
+  text?: string;
+}
+
 export interface OpenAiChatMessage {
   role: 'system' | 'user' | 'assistant' | string;
-  content: string;
+  content: string | OpenAiChatMessageContentPart[];
 }
 
 export interface OpenAiChatCompletionRequest {
@@ -237,12 +242,149 @@ export interface OpenAiChatCompletionRequest {
   messages?: OpenAiChatMessage[];
   temperature?: number;
   max_tokens?: number;
+  stream?: boolean;
+  stream_options?: {
+    include_usage?: boolean;
+  };
   locale?: Locale;
 }
 
 export interface RouteOpenAiResult {
   status: number;
   body: Record<string, unknown>;
+}
+
+function extractOpenAiMessageText(content: OpenAiChatMessage['content']): string {
+  if (typeof content === 'string') {
+    return content.trim();
+  }
+  if (Array.isArray(content)) {
+    return content
+      .filter((part) => part && typeof part.text === 'string' && part.text.trim().length > 0)
+      .map((part) => part.text!.trim())
+      .join('\n')
+      .trim();
+  }
+  return '';
+}
+
+export function splitTextIntoStreamChunks(text: string, maxChunkSize = 48): string[] {
+  if (!text) return [];
+  const size = Math.max(1, Math.floor(maxChunkSize));
+  const codePoints = Array.from(text);
+  const chunks: string[] = [];
+  for (let i = 0; i < codePoints.length; i += size) {
+    chunks.push(codePoints.slice(i, i + size).join(''));
+  }
+  return chunks;
+}
+
+export function buildOpenAiSseEvents(
+  completionBody: Record<string, unknown>,
+  options: { chunkSize?: number; includeUsage?: boolean } = {}
+): string[] {
+  const id =
+    typeof completionBody.id === 'string' && completionBody.id
+      ? completionBody.id
+      : `chatcmpl-${crypto.randomBytes(8).toString('hex')}`;
+  const created =
+    typeof completionBody.created === 'number'
+      ? completionBody.created
+      : Math.floor(Date.now() / 1000);
+  const model =
+    typeof completionBody.model === 'string' && completionBody.model
+      ? completionBody.model
+      : 'fateops/unknown';
+
+  const choices = Array.isArray(completionBody.choices) ? completionBody.choices : [];
+  const firstChoice = choices[0] as { message?: { content?: unknown } } | undefined;
+  const content =
+    typeof firstChoice?.message?.content === 'string' ? firstChoice.message.content : '';
+
+  const encodeChunk = (payload: Record<string, unknown>) =>
+    `data: ${JSON.stringify(payload)}\n\n`;
+
+  const events: string[] = [
+    encodeChunk({
+      id,
+      object: 'chat.completion.chunk',
+      created,
+      model,
+      choices: [
+        {
+          index: 0,
+          delta: { role: 'assistant', content: '' },
+          finish_reason: null,
+        },
+      ],
+    }),
+  ];
+
+  for (const chunk of splitTextIntoStreamChunks(content, options.chunkSize)) {
+    events.push(
+      encodeChunk({
+        id,
+        object: 'chat.completion.chunk',
+        created,
+        model,
+        choices: [
+          {
+            index: 0,
+            delta: { content: chunk },
+            finish_reason: null,
+          },
+        ],
+      })
+    );
+  }
+
+  events.push(
+    encodeChunk({
+      id,
+      object: 'chat.completion.chunk',
+      created,
+      model,
+      choices: [
+        {
+          index: 0,
+          delta: {},
+          finish_reason: 'stop',
+        },
+      ],
+    })
+  );
+
+  if (options.includeUsage && completionBody.usage && typeof completionBody.usage === 'object') {
+    events.push(
+      encodeChunk({
+        id,
+        object: 'chat.completion.chunk',
+        created,
+        model,
+        choices: [],
+        usage: completionBody.usage,
+      })
+    );
+  }
+
+  events.push('data: [DONE]\n\n');
+  return events;
+}
+
+export function createOpenAiSseStream(
+  completionBody: Record<string, unknown>,
+  options: { chunkSize?: number; includeUsage?: boolean } = {}
+): ReadableStream<Uint8Array> {
+  const encoder = new TextEncoder();
+  const events = buildOpenAiSseEvents(completionBody, options);
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const frame of events) {
+        controller.enqueue(encoder.encode(frame));
+      }
+      controller.close();
+    },
+  });
 }
 
 export async function routeOpenAiChatCompletion(
@@ -407,8 +549,13 @@ export async function routeOpenAiChatCompletion(
 
   const messages = Array.isArray(params.payload.messages) ? params.payload.messages : [];
   const promptText = messages
-    .filter((m) => m && typeof m.content === 'string' && m.content.trim().length > 0)
-    .map((m) => (m.role === 'user' ? m.content.trim() : `[${m.role}]: ${m.content.trim()}`))
+    .map((m) => {
+      if (!m) return '';
+      const text = extractOpenAiMessageText(m.content);
+      if (!text) return '';
+      return m.role === 'user' ? text : `[${m.role}]: ${text}`;
+    })
+    .filter((line) => line.length > 0)
     .join('\n\n')
     .trim();
 
@@ -507,6 +654,55 @@ export async function routeOpenAiChatCompletion(
       },
     },
   };
+}
+
+export async function routeOpenAiChatCompletionResponse(
+  params: {
+    authorizationHeader?: string | null;
+    payload: OpenAiChatCompletionRequest;
+  },
+  options: {
+    twinsRootDir?: string;
+    leasesFilePath?: string;
+    auditFilePath?: string | false;
+    now?: Date;
+    executor?: TwinExecutorFn;
+    streamChunkSize?: number;
+  } = {}
+): Promise<Response> {
+  // Always validate auth, lease, and leak guard before opening an SSE stream.
+  const result = await routeOpenAiChatCompletion(params, options);
+  if (result.status !== 200) {
+    return new Response(JSON.stringify(result.body), {
+      status: result.status,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+      },
+    });
+  }
+
+  if (params.payload.stream === true) {
+    const stream = createOpenAiSseStream(result.body, {
+      chunkSize: options.streamChunkSize,
+      includeUsage: Boolean(params.payload.stream_options?.include_usage),
+    });
+    return new Response(stream, {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache, no-transform',
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no',
+      },
+    });
+  }
+
+  return new Response(JSON.stringify(result.body), {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+    },
+  });
 }
 
 export interface UpstreamProbeInput {

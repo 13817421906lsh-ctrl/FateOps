@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import {
-  routeOpenAiChatCompletion,
+  routeOpenAiChatCompletionResponse,
   type OpenAiChatCompletionRequest,
 } from '@/lib/marketplace-router';
 
@@ -10,11 +10,10 @@ export const dynamic = 'force-dynamic';
 export async function POST(request: Request) {
   try {
     const payload = (await request.json()) as OpenAiChatCompletionRequest;
-    const result = await routeOpenAiChatCompletion({
+    return await routeOpenAiChatCompletionResponse({
       authorizationHeader: request.headers.get('authorization'),
       payload,
     });
-    return NextResponse.json(result.body, { status: result.status });
   } catch (err) {
     return NextResponse.json(
       {
