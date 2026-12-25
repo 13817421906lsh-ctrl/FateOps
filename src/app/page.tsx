@@ -638,6 +638,9 @@ export default function FateOpsConsolePage() {
   };
 
   const copy = UI_COPY[locale];
+  // Lead-gen forms: only rendered when configured (official site), hidden in local OSS runs
+  const creatorApplyUrl = process.env.NEXT_PUBLIC_CREATOR_APPLY_URL;
+  const employerRequestUrl = process.env.NEXT_PUBLIC_EMPLOYER_REQUEST_URL;
 
   return (
     <div className="h-screen flex flex-col bg-[#0B0F17] text-slate-100 overflow-hidden">
@@ -645,6 +648,16 @@ export default function FateOpsConsolePage() {
       <header className="h-12 shrink-0 px-4 border-b border-slate-800/90 bg-[#0A0E16] flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <div className="flex items-center gap-2 shrink-0">
+          {viewMode === 'talent' && creatorApplyUrl && (
+            <a href={creatorApplyUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-[11px] font-semibold text-amber-200 transition-colors">
+              {locale === 'zh' ? '专家入驻' : 'List Your Agent'}
+            </a>
+          )}
+          {viewMode === 'talent' && employerRequestUrl && (
+            <a href={employerRequestUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/50 text-[11px] font-semibold text-sky-200 transition-colors">
+              {locale === 'zh' ? '发布需求' : 'Request a Twin'}
+            </a>
+          )}
             <div className="w-6 h-6 rounded-md bg-gradient-to-br from-amber-400/30 to-sky-500/30 border border-amber-400/40 flex items-center justify-center">
               <Sparkles className="w-3.5 h-3.5 text-amber-300" />
             </div>
