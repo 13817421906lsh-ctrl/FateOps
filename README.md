@@ -1,5 +1,8 @@
 # 🔮 FateOps
 
+
+🚀 **Live Demo: [https://fate-ops.vercel.app](https://fate-ops.vercel.app)** — try it in your browser, no install needed.
+
 [English](README.md) | [简体中文](README.zh-CN.md)
 
 **Bilingual AI Employee Routing Marketplace — OpenRouter + Upwork for AI Agent Digital Twins**
