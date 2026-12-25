@@ -5,6 +5,7 @@ import path from 'node:path';
 import type {
   PublicTwinLeaseSummary,
   TwinLeaseKeyRecord,
+  TwinLeaseLifecycleStatus,
   TwinLeaseMode,
 } from './types';
 
@@ -26,6 +27,28 @@ export function maskLeaseKey(plainKey: string): string {
     return `${trimmed.slice(0, 6)}...`;
   }
   return `${trimmed.slice(0, 13)}...${trimmed.slice(-4)}`;
+}
+
+export function isLeaseExpired(
+  lease: Pick<PublicTwinLeaseSummary, 'expiresAt'>,
+  now = new Date()
+): boolean {
+  if (!lease.expiresAt) return false;
+  const expiresMs = Date.parse(lease.expiresAt);
+  if (!Number.isFinite(expiresMs)) return true;
+  return expiresMs <= now.getTime();
+}
+
+export function resolveLeaseLifecycleStatus(
+  lease: Pick<PublicTwinLeaseSummary, 'revoked' | 'expiresAt' | 'usedCalls' | 'maxCalls'>,
+  now = new Date()
+): TwinLeaseLifecycleStatus {
+  if (lease.revoked) return 'revoked';
+  if (isLeaseExpired(lease, now)) return 'expired';
+  if (typeof lease.maxCalls === 'number' && lease.maxCalls > 0 && lease.usedCalls >= lease.maxCalls) {
+    return 'exhausted';
+  }
+  return 'active';
 }
 
 export function toPublicLeaseSummary(record: TwinLeaseKeyRecord): PublicTwinLeaseSummary {

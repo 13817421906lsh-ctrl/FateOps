@@ -7,8 +7,12 @@ import {
   Copy,
   KeyRound,
   Loader2,
+  Package,
   Plug,
+  RefreshCw,
   Send,
+  ShieldAlert,
+  ShieldCheck,
   Star,
   Trash2,
 } from 'lucide-react';
@@ -23,15 +27,43 @@ import {
   getZodiacLabel,
 } from '@/lib/i18n';
 import { SimpleMarkdown } from './SimpleMarkdown';
-import type { Locale, PublicAgentTwinSummary, PublicTwinLeaseSummary } from '@/lib/types';
+import type {
+  GatewayAuditEntry,
+  GatewayAuditSummary,
+  Locale,
+  PublicAgentTwinSummary,
+  PublicTwinLeaseSummary,
+  TwinLeaseLifecycleStatus,
+} from '@/lib/types';
 
 type IntegrationToolTab = 'curl' | 'cursor' | 'claude' | 'dify' | 'n8n';
+type LeaseExpiryPreset = 'never' | '24h' | '7d' | '30d' | 'custom';
+
+function getClientLeaseStatus(lease: PublicTwinLeaseSummary): TwinLeaseLifecycleStatus {
+  if (lease.revoked) return 'revoked';
+  if (lease.expiresAt) {
+    const ms = Date.parse(lease.expiresAt);
+    if (!Number.isFinite(ms) || ms <= Date.now()) return 'expired';
+  }
+  if (typeof lease.maxCalls === 'number' && lease.maxCalls > 0 && lease.usedCalls >= lease.maxCalls) {
+    return 'exhausted';
+  }
+  return 'active';
+}
+
+function formatExpiryLabel(iso?: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+}
 
 interface TwinHirePanelProps {
   twin: PublicAgentTwinSummary;
   locale: Locale;
   onBack: () => void;
   onTwinUpdated: (twin: PublicAgentTwinSummary) => void;
+  onExportTwin?: (twin: PublicAgentTwinSummary) => void;
   onNotify: (msg: string, kind?: 'ok' | 'err' | 'info') => void;
 }
 
@@ -40,6 +72,7 @@ export function TwinHirePanel({
   locale,
   onBack,
   onTwinUpdated,
+  onExportTwin,
   onNotify,
 }: TwinHirePanelProps) {
   const t = UI_COPY[locale];
@@ -55,14 +88,25 @@ export function TwinHirePanel({
   const [comment, setComment] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  // Deploy to My Agent (Lease API Key management)
+  // Deploy to My Agent (Lease API Key management & Gateway Audit Log)
   const [leases, setLeases] = useState<PublicTwinLeaseSummary[]>([]);
   const [leaseLabel, setLeaseLabel] = useState('');
   const [leaseMaxCalls, setLeaseMaxCalls] = useState('');
+  const [leaseExpiryPreset, setLeaseExpiryPreset] = useState<LeaseExpiryPreset>('never');
+  const [leaseCustomExpiry, setLeaseCustomExpiry] = useState('');
   const [issuingLease, setIssuingLease] = useState(false);
   const [newlyIssuedKey, setNewlyIssuedKey] = useState<string | null>(null);
   const [originUrl, setOriginUrl] = useState('http://localhost:3000');
   const [snippetTab, setSnippetTab] = useState<IntegrationToolTab>('curl');
+
+  const [auditEntries, setAuditEntries] = useState<GatewayAuditEntry[]>([]);
+  const [auditSummary, setAuditSummary] = useState<GatewayAuditSummary>({
+    totalCalls: 0,
+    leakBlockedCount: 0,
+    deniedCount: 0,
+    errorCount: 0,
+  });
+  const [auditLoading, setAuditLoading] = useState(false);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && window.location?.origin) {
@@ -83,20 +127,70 @@ export function TwinHirePanel({
     }
   }, [twin.id]);
 
+  const loadAudit = useCallback(async () => {
+    setAuditLoading(true);
+    try {
+      const res = await fetch(`/api/twins/${encodeURIComponent(twin.id)}/audit?limit=25`, {
+        cache: 'no-store',
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        entries?: GatewayAuditEntry[];
+        summary?: GatewayAuditSummary;
+      };
+      setAuditEntries(data.entries ?? []);
+      if (data.summary) setAuditSummary(data.summary);
+    } catch {
+      // Ignore transient network errors
+    } finally {
+      setAuditLoading(false);
+    }
+  }, [twin.id]);
+
+  const handleClearAudit = async () => {
+    try {
+      const res = await fetch(`/api/twins/${encodeURIComponent(twin.id)}/audit`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) return;
+      await loadAudit();
+      onNotify(locale === 'zh' ? '已清空本地网关审计日志' : 'Cleared local audit log', 'info');
+    } catch {
+      onNotify(locale === 'zh' ? '清空失败' : 'Failed to clear audit log', 'err');
+    }
+  };
+
   useEffect(() => {
     setNewlyIssuedKey(null);
     void loadLeases();
-  }, [loadLeases]);
+    void loadAudit();
+  }, [loadLeases, loadAudit]);
 
   const handleIssueLease = async () => {
     setIssuingLease(true);
     try {
+      let expiresAt: string | undefined;
+      if (leaseExpiryPreset === '24h') {
+        expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+      } else if (leaseExpiryPreset === '7d') {
+        expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      } else if (leaseExpiryPreset === '30d') {
+        expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+      } else if (leaseExpiryPreset === 'custom' && leaseCustomExpiry.trim()) {
+        const parsed = new Date(leaseCustomExpiry);
+        if (!Number.isNaN(parsed.getTime())) {
+          expiresAt = parsed.toISOString();
+        }
+      }
+
       const res = await fetch(`/api/twins/${encodeURIComponent(twin.id)}/leases`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           label: leaseLabel.trim() || undefined,
+          mode: leaseExpiryPreset === '30d' ? 'monthly_lease' : 'per_task',
           maxCalls: leaseMaxCalls.trim() ? Number(leaseMaxCalls) : undefined,
+          expiresAt,
         }),
       });
       const data = await res.json();
@@ -104,6 +198,8 @@ export function TwinHirePanel({
       setNewlyIssuedKey(String(data.plainKey ?? ''));
       setLeaseLabel('');
       setLeaseMaxCalls('');
+      setLeaseExpiryPreset('never');
+      setLeaseCustomExpiry('');
       await loadLeases();
       onNotify(
         locale === 'zh' ? '已签发 fo_lease_ 租约密钥' : 'Issued fo_lease_ API key',
@@ -160,7 +256,9 @@ export function TwinHirePanel({
           : 'Deliverable ready. Submit your real rating below.',
         'ok'
       );
+      void loadAudit();
     } catch (err) {
+      void loadAudit();
       onNotify(err instanceof Error ? err.message : (locale === 'zh' ? '派单失败' : 'Dispatch failed'), 'err');
     } finally {
       setRunning(false);
@@ -259,10 +357,22 @@ export function TwinHirePanel({
           </div>
         </div>
 
-        <div className="text-xs font-mono text-amber-300">
-          {twin.stats.employerRatingAvg !== null
-            ? `★ ${twin.stats.employerRatingAvg.toFixed(2)} (${twin.stats.employerReviewCount} ${t.employerReviews})`
-            : t.noEmployerReviews}
+        <div className="flex items-center gap-3">
+          {onExportTwin && (
+            <button
+              type="button"
+              onClick={() => onExportTwin(twin)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-slate-200 transition-colors"
+            >
+              <Package className="w-3.5 h-3.5 text-sky-300" />
+              {t.exportPkgBtn}
+            </button>
+          )}
+          <div className="text-xs font-mono text-amber-300">
+            {twin.stats.employerRatingAvg !== null
+              ? `★ ${twin.stats.employerRatingAvg.toFixed(2)} (${twin.stats.employerReviewCount} ${t.employerReviews})`
+              : t.noEmployerReviews}
+          </div>
         </div>
       </div>
 
@@ -326,12 +436,12 @@ export function TwinHirePanel({
             </div>
             <p className="text-[11px] text-slate-400 leading-relaxed">{t.deploySectionDesc}</p>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
               <input
                 value={leaseLabel}
                 onChange={(e) => setLeaseLabel(e.target.value)}
                 placeholder={t.leaseLabelPlaceholder}
-                className="sm:col-span-1 rounded-lg bg-[#090D14] border border-slate-700 px-2.5 py-1.5 text-xs text-slate-100"
+                className="rounded-lg bg-[#090D14] border border-slate-700 px-2.5 py-1.5 text-xs text-slate-100"
               />
               <input
                 type="number"
@@ -341,6 +451,17 @@ export function TwinHirePanel({
                 placeholder={t.leaseMaxCallsLabel}
                 className="rounded-lg bg-[#090D14] border border-slate-700 px-2.5 py-1.5 text-xs text-slate-100"
               />
+              <select
+                value={leaseExpiryPreset}
+                onChange={(e) => setLeaseExpiryPreset(e.target.value as LeaseExpiryPreset)}
+                className="rounded-lg bg-[#090D14] border border-slate-700 px-2 py-1.5 text-xs text-slate-100"
+              >
+                <option value="never">{t.leaseExpiryNever}</option>
+                <option value="24h">{t.leaseExpiry24h}</option>
+                <option value="7d">{t.leaseExpiry7d}</option>
+                <option value="30d">{t.leaseExpiry30d}</option>
+                <option value="custom">{t.leaseExpiryCustom}</option>
+              </select>
               <button
                 type="button"
                 onClick={handleIssueLease}
@@ -351,6 +472,17 @@ export function TwinHirePanel({
                 {issuingLease ? t.issuingLease : t.issueLeaseBtn}
               </button>
             </div>
+            {leaseExpiryPreset === 'custom' && (
+              <div className="flex items-center gap-2 text-[11px] text-slate-300">
+                <span>{t.leaseExpiresAtLabel}:</span>
+                <input
+                  type="datetime-local"
+                  value={leaseCustomExpiry}
+                  onChange={(e) => setLeaseCustomExpiry(e.target.value)}
+                  className="rounded-lg bg-[#090D14] border border-slate-700 px-2.5 py-1 text-xs text-slate-100"
+                />
+              </div>
+            )}
 
             {newlyIssuedKey && (
               <div className="rounded-lg border border-emerald-500/40 bg-emerald-950/30 p-2.5 space-y-1">
@@ -434,6 +566,7 @@ export function TwinHirePanel({
             {leases.length > 0 ? (
               <div className="space-y-1.5">
                 {leases.map((lease) => {
+                  const status = getClientLeaseStatus(lease);
                   const hasQuota = lease.maxCalls !== undefined && lease.maxCalls > 0;
                   const pct = hasQuota
                     ? Math.min(100, Math.round((lease.usedCalls / (lease.maxCalls as number)) * 100))
@@ -442,11 +575,29 @@ export function TwinHirePanel({
                     ? Math.max(0, (lease.maxCalls as number) - lease.usedCalls)
                     : 0;
                   const barColor =
-                    lease.revoked || pct >= 100
+                    status === 'revoked' || status === 'exhausted' || pct >= 100
                       ? 'bg-rose-500'
-                      : pct >= 75
+                      : status === 'expired' || pct >= 75
                         ? 'bg-amber-400'
                         : 'bg-emerald-400';
+
+                  const badgeStyle =
+                    status === 'active'
+                      ? 'bg-emerald-500/20 text-emerald-300'
+                      : status === 'expired'
+                        ? 'bg-amber-500/20 text-amber-300'
+                        : status === 'exhausted'
+                          ? 'bg-orange-500/20 text-orange-300'
+                          : 'bg-rose-500/20 text-rose-300';
+
+                  const badgeText =
+                    status === 'active'
+                      ? t.activeLeaseBadge
+                      : status === 'expired'
+                        ? t.expiredBadge
+                        : status === 'exhausted'
+                          ? t.exhaustedBadge
+                          : t.revokedBadge;
 
                   return (
                     <div
@@ -454,17 +605,16 @@ export function TwinHirePanel({
                       className="flex items-center justify-between gap-2 rounded-lg bg-[#090D14] border border-slate-800 px-2.5 py-2 text-[11px]"
                     >
                       <div className="min-w-0 flex-1 space-y-1">
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <span className="font-mono text-slate-200">{lease.keyMasked}</span>
-                          <span
-                            className={`text-[10px] px-1.5 py-0.5 rounded ${
-                              lease.revoked
-                                ? 'bg-rose-500/20 text-rose-300'
-                                : 'bg-emerald-500/20 text-emerald-300'
-                            }`}
-                          >
-                            {lease.revoked ? t.revokedBadge : t.activeLeaseBadge}
+                          <span className={`text-[10px] px-1.5 py-0.5 rounded ${badgeStyle}`}>
+                            {badgeText}
                           </span>
+                          {lease.expiresAt && (
+                            <span className="text-[10px] font-mono text-slate-500">
+                              {t.leaseExpiresAtLabel}: {formatExpiryLabel(lease.expiresAt)}
+                            </span>
+                          )}
                         </div>
                         <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400">
                           <span className="truncate">
@@ -487,7 +637,7 @@ export function TwinHirePanel({
                           </div>
                         )}
                       </div>
-                      {!lease.revoked && (
+                      {status !== 'revoked' && (
                         <button
                           type="button"
                           onClick={() => handleRevokeLease(lease.id)}
@@ -504,6 +654,91 @@ export function TwinHirePanel({
             ) : (
               <div className="text-[11px] text-slate-500">{t.noLeasesYet}</div>
             )}
+
+            {/* Privacy-Safe Gateway Audit Log */}
+            <div className="pt-3 border-t border-slate-800/80 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                    {t.auditTitle}
+                  </span>
+                  <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
+                    {t.auditCalls}: {auditSummary.totalCalls}
+                  </span>
+                  {auditSummary.leakBlockedCount > 0 && (
+                    <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-500/40">
+                      {t.auditBlocked}: {auditSummary.leakBlockedCount}
+                    </span>
+                  )}
+                  {auditSummary.deniedCount > 0 && (
+                    <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-200 border border-rose-500/40">
+                      {t.auditDenied}: {auditSummary.deniedCount}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void loadAudit()}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-300"
+                  >
+                    <RefreshCw className={`w-3 h-3 ${auditLoading ? 'animate-spin' : ''}`} />
+                    {t.refreshBtn}
+                  </button>
+                  {auditEntries.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => void handleClearAudit()}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-800 hover:bg-rose-950/60 border border-slate-700 hover:border-rose-500/40 text-[10px] text-slate-300 hover:text-rose-200"
+                    >
+                      {t.auditClearBtn}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {auditEntries.length > 0 ? (
+                <div className="max-h-44 overflow-y-auto space-y-1">
+                  {auditEntries.map((ev) => (
+                    <div
+                      key={ev.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded bg-[#090D14] border border-slate-800/80 px-2.5 py-1.5 text-[10px] font-mono"
+                    >
+                      <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                        <span
+                          className={`px-1 py-0.5 rounded ${
+                            ev.status >= 200 && ev.status < 300
+                              ? 'bg-emerald-500/15 text-emerald-300'
+                              : ev.status === 403
+                                ? 'bg-rose-500/15 text-rose-300'
+                                : 'bg-amber-500/15 text-amber-300'
+                          }`}
+                        >
+                          {ev.status}
+                        </span>
+                        <span className="text-slate-400">
+                          {ev.channel === 'openai_proxy' ? 'OpenAI /v1' : 'Web Hire'}
+                        </span>
+                        <span className="text-slate-500">{ev.adapterKind}</span>
+                        {ev.keyMasked && <span className="text-indigo-300">{ev.keyMasked}</span>}
+                        {ev.leakBlocked && (
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/40">
+                            <ShieldAlert className="w-2.5 h-2.5" />
+                            {t.auditGuardBadge}
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-slate-500 shrink-0">
+                        {ev.durationMs}ms · {ev.timestamp.slice(11, 19)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-[11px] text-slate-500">{t.auditEmpty}</div>
+              )}
+            </div>
           </div>
         </div>
 

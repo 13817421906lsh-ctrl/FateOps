@@ -1,10 +1,10 @@
-# FateOps Feature Map (v1.0.3)
+# FateOps Feature Map (v1.1.0)
 
 This map documents FateOps's core user-facing workflows across the **Talent Hub (Bilingual AI Employee Routing Marketplace)** and the **Advanced Lab**, along with exact module paths, API endpoints, and runtime verification evidence.
 
 ---
 
-## Part A: Talent Hub — Bilingual AI Employee Routing Marketplace (v1.0.0–v1.0.3)
+## Part A: Talent Hub — Bilingual AI Employee Routing Marketplace (v1.0.0–v1.1.0)
 
 ### 1. Bilingual Talent Directory & Multi-Filter Screening
 - **UI Entry**: Default **Talent Hub (人才库)** view (`src/components/TalentDirectory.tsx`) + top-bar **中文 / EN** language switch (`src/lib/i18n.ts`).
@@ -44,16 +44,26 @@ This map documents FateOps's core user-facing workflows across the **Talent Hub 
   - Prompt-extraction attempts are wrapped with `[FATEOPS_IP_GUARD_V1]` and blocked if core instructions or upstream secrets appear in output.
 
 ### 4. Demand-Side Lease API Keys & OpenAI-Compatible Routing Proxy
-- **UI Entry**: `src/components/TwinHirePanel.tsx` → **Deploy to My Agent / 接入我的 Agent** section (1-click issue/revoke `fo_lease_xxx`, copyable Base URL, `fateops/<twinId>` model, API Key, quota progress bars `usedCalls / maxCalls` with remaining count & color thresholds, and 5-tab quick integration snippets: **`curl` | `Cursor` | `Claude Code` | `Dify` | `n8n`**).
+- **UI Entry**: `src/components/TwinHirePanel.tsx` → **Deploy to My Agent / 接入我的 Agent** section (1-click issue/revoke `fo_lease_xxx` with **`Never / 24h / 7d / 30d / Custom` expiry presets**, 4-state lifecycle badges **`Active / Expired / Exhausted / Revoked`**, quota progress bars `usedCalls / maxCalls`, 5-tab quick integration snippets **`curl` | `Cursor` | `Claude Code` | `Dify` | `n8n`**, and a live **Gateway Audit Log** panel highlighting `leakBlocked` IP Guard events).
 - **Core Modules**:
-  - `src/lib/lease-keys.ts` — Atomic SHA-256 hashed key store in gitignored `roster/twins/.leases.local.json` (`issueTwinLeaseKey`, `listTwinLeaseKeys`, `revokeTwinLeaseKey`, `findLeaseRecordByBearer`, `recordLeaseKeyUsage`, `maskLeaseKey`).
-  - `src/lib/marketplace-router.ts` — `routeOpenAiChatCompletion` validating `Authorization: Bearer fo_lease_xxx`, `model: "fateops/<twinId>"`, and `checkTwinLease` (`403` on revoked, expired, or over-quota keys) and returning standard OpenAI `chat.completion` JSON.
+  - `src/lib/lease-keys.ts` — Atomic SHA-256 hashed key store in gitignored `roster/twins/.leases.local.json`, plus deterministic `isLeaseExpired` / `resolveLeaseLifecycleStatus`.
+  - `src/lib/gateway-audit.ts` — Zero-content, ring-buffered (`200` entries) local audit log in gitignored `roster/twins/.gateway-audit.local.json` recording status, latency, adapter kind, masked key, and `leakBlocked` events (never prompts, outputs, or plaintext keys).
+  - `src/lib/marketplace-router.ts` — `routeOpenAiChatCompletion` enforcing lease validation, anti-extraction guard, `502` upstream error handling, and audit logging.
 - **API Endpoints**:
   - `GET / POST / DELETE /api/twins/[id]/leases` — List masked leases, issue a new `fo_lease_xxx` key (plaintext returned once), or revoke an existing lease.
+  - `GET / DELETE /api/twins/[id]/audit` — Read recent masked audit telemetry & summary counts, or clear local audit entries for a twin.
   - `POST /api/v1/chat/completions` — OpenAI-compatible routing proxy for Cursor, Claude Code, Dify, n8n, or any OpenAI SDK.
 - **Verification Evidence**:
-  - `roster/twins/.leases.local.json` is listed in `.gitignore` and enforced as forbidden by `scripts/gate-check.mjs`.
-  - Verified by `tests/marketplace-routing-gateway.test.ts` and `tests/hire-gateway.test.ts`.
+  - Both `.leases.local.json` and `.gateway-audit.local.json` are listed in `.gitignore` and enforced as forbidden by `scripts/gate-check.mjs`.
+  - Verified by `tests/marketplace-routing-gateway.test.ts` and `tests/v110-governance-audit-fatepkg.test.ts`.
+
+### 5. `.fatepkg` Public Card & AES-256-GCM Sealed Core Exchange (v1.1.0)
+- **UI Entry**: `TalentDirectory` sidebar **Import `.fatepkg` / 导入分身包** button and card / `TwinHirePanel` **Export `.fatepkg` / 导出分身包** button → `src/components/TwinPackageModal.tsx`.
+- **Core Module**: `src/lib/fate-package.ts` — Uses Node.js built-in `node:crypto` (`scryptSync` + `aes-256-gcm` + SHA-256 integrity check).
+- **API Endpoint**: `POST /api/twins/package` (`action: 'export' | 'import'`).
+- **Verification Evidence**:
+  - `public_card` strips `systemInstructions`, `providerId`, `bundleId`, and all 5 upstream fields.
+  - `sealed_core` encrypts instructions (excluding external upstream credentials by default unless opted in), rejects wrong passphrases / tampered `authTag`, and always resets `reviews: []` on import (anti-spoofing).
 
 ---
 

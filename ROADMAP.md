@@ -40,10 +40,14 @@ FateOps evolves in four concrete stages — from a local-first multi-agent workb
 - **Verified Employer Reviews & Gold Promotion**: Strict separation between `creator_self` tests and `employer` reviews (`>= 3` employer reviews & avg `>= 4.5` auto-promotes to Gold Employee).
 - **Revocable Lease Gateway & Demand-Side UX**: SHA-256 hashed `fo_lease_xxx` API keys (`roster/twins/.leases.local.json`), OpenAI-compatible proxy (`POST /api/v1/chat/completions`), anti-extraction guard & leak blocking, `usedCalls / maxCalls` quota progress bars, 5-tool one-click integration snippets (`curl`, `Cursor`, `Claude Code`, `Dify`, `n8n`), and lightweight pure-React Markdown deliverable rendering (`SimpleMarkdown`).
 
-## v1.1.0 — Governance, Audit & Community Exchange (Next)
-- **Lease Expiration Picker**: Configure `expiresAt` presets (24h / 7d / 30d / custom) directly when minting `fo_lease_xxx` keys in `TwinHirePanel`.
-- **Gateway Audit Log**: Local gitignored call log recording timestamp, twin ID, masked lease ID, adapter kind, HTTP status, latency, and `leakBlocked` events.
-- **Sanitized Twin Card Export / Import (JSON)**: Share stripped public digital twin cards safely via community PRs without ever exporting protected instructions or upstream credentials.
+## v1.1.0 — Governance, Audit & `.fatepkg` Exchange (Shipped)
+- **Time-Bounded Lease Lifecycle Governance**: Mint `fo_lease_xxx` keys with `Never / 24h / 7d / 30d / Custom` expiry presets and unified 4-state lifecycle badges (`active` / `expired` / `exhausted` / `revoked`).
+- **Privacy-Safe Gateway Audit Log**: Zero-content, ring-buffered local audit log (`roster/twins/.gateway-audit.local.json`, gitignored & gate-checked) tracking HTTP status, latency, adapter kind, masked key, and `leakBlocked` IP Guard events across `/api/v1/chat/completions` and `/api/twins/[id]/hire`.
+- **`.fatepkg` Twin Exchange (`fatepkg-1.1`)**: Export/import sanitized `public_card` templates or `AES-256-GCM` (`scrypt`) passphrase-sealed `sealed_core` packages via `node:crypto` with anti-spoof review resets and default upstream credential exclusion.
+
+## v1.2.0 — Arena Verification Badges & Multi-Twin Collaboration (Next)
+- **Arena-Verified Twin Badges**: Attach deterministic `arena/cases/` benchmark scores and `resultHash` proofs directly onto public twin manifests.
+- **Team / Multi-Twin Routing Presets**: Compose multi-twin advisory boards inside the Lab directly from verified Talent Hub twins.
 
 ## Phase 3 — AI Talent Exchange & Double-Blind Clean Room (Vision)
 - **Double-Blind Confidential Execution**:

@@ -44,6 +44,7 @@ tsconfig.tsbuildinfo
 # Local user-created Agent Digital Twins (v1.0-pivot, keep .gitkeep only)
 /roster/twins/*/
 /roster/twins/.leases.local.json
+/roster/twins/.gateway-audit.local.json
 !/roster/twins/.gitkeep
 
 # Logs & OS

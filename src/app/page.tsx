@@ -23,6 +23,7 @@ import { NewTaskModal } from '@/components/NewTaskModal';
 import { RightRefereePanel } from '@/components/RightRefereePanel';
 import { TalentDirectory } from '@/components/TalentDirectory';
 import { TwinHirePanel } from '@/components/TwinHirePanel';
+import { TwinPackageModal } from '@/components/TwinPackageModal';
 import { UI_COPY } from '@/lib/i18n';
 import type {
   AgentSlot,
@@ -45,6 +46,9 @@ export default function FateOpsConsolePage() {
   const [createTwinOpen, setCreateTwinOpen] = useState(false);
   const [editingTwin, setEditingTwin] = useState<PublicAgentTwinSummary | null>(null);
   const [hiringTwin, setHiringTwin] = useState<PublicAgentTwinSummary | null>(null);
+  const [pkgModalOpen, setPkgModalOpen] = useState(false);
+  const [pkgModalMode, setPkgModalMode] = useState<'export' | 'import'>('import');
+  const [pkgTargetTwin, setPkgTargetTwin] = useState<PublicAgentTwinSummary | null>(null);
 
   const [engineStatus, setEngineStatus] = useState<EngineStatus | null>(null);
   const [providers, setProviders] = useState<PublicProviderSummary[]>([]);
@@ -761,6 +765,11 @@ export default function FateOpsConsolePage() {
             locale={locale}
             onBack={() => setHiringTwin(null)}
             onTwinUpdated={handleTwinUpdated}
+            onExportTwin={(twin) => {
+              setPkgTargetTwin(twin);
+              setPkgModalMode('export');
+              setPkgModalOpen(true);
+            }}
             onNotify={showToast}
           />
         ) : (
@@ -771,6 +780,16 @@ export default function FateOpsConsolePage() {
             onCreateTwin={() => {
               setEditingTwin(null);
               setCreateTwinOpen(true);
+            }}
+            onImportPackage={() => {
+              setPkgTargetTwin(null);
+              setPkgModalMode('import');
+              setPkgModalOpen(true);
+            }}
+            onExportTwin={(twin) => {
+              setPkgTargetTwin(twin);
+              setPkgModalMode('export');
+              setPkgModalOpen(true);
             }}
             onEditTwin={(twin) => {
               setEditingTwin(twin);
@@ -856,6 +875,26 @@ export default function FateOpsConsolePage() {
           setEditingTwin(null);
         }}
         onSaved={handleTwinSaved}
+      />
+      <TwinPackageModal
+        open={pkgModalOpen}
+        mode={pkgModalMode}
+        twin={pkgTargetTwin}
+        locale={locale}
+        onClose={() => {
+          setPkgModalOpen(false);
+          setPkgTargetTwin(null);
+        }}
+        onImported={(imported) => {
+          void loadTwins();
+          showToast(
+            locale === 'zh'
+              ? `已导入分身：${imported.name}（评价已重置为 0）`
+              : `Imported twin: ${imported.name} (reviews reset to 0)`,
+            'ok'
+          );
+        }}
+        onNotify={showToast}
       />
       <NewTaskModal
         open={newTaskOpen}

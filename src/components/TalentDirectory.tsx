@@ -4,6 +4,7 @@ import {
   Award,
   Briefcase,
   Filter,
+  Package,
   Pencil,
   Plus,
   RotateCcw,
@@ -37,6 +38,8 @@ interface TalentDirectoryProps {
   locale: Locale;
   loading?: boolean;
   onCreateTwin: () => void;
+  onImportPackage?: () => void;
+  onExportTwin?: (twin: PublicAgentTwinSummary) => void;
   onEditTwin: (twin: PublicAgentTwinSummary) => void;
   onHireTwin: (twin: PublicAgentTwinSummary) => void;
 }
@@ -46,6 +49,8 @@ export function TalentDirectory({
   locale,
   loading = false,
   onCreateTwin,
+  onImportPackage,
+  onExportTwin,
   onEditTwin,
   onHireTwin,
 }: TalentDirectoryProps) {
@@ -145,6 +150,16 @@ export function TalentDirectory({
           <Plus className="w-3.5 h-3.5" />
           {t.createTwinBtn}
         </button>
+
+        {onImportPackage && (
+          <button
+            onClick={onImportPackage}
+            className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/90 text-xs font-medium text-slate-200 transition-colors"
+          >
+            <Package className="w-3.5 h-3.5 text-emerald-400" />
+            {t.importPkgBtn}
+          </button>
+        )}
 
         {/* Gold Toggle */}
         <label className="flex items-center justify-between px-3 py-2 rounded-lg border border-amber-500/30 bg-amber-500/10 cursor-pointer">
@@ -424,6 +439,16 @@ export function TalentDirectory({
                     </div>
 
                     <div className="flex items-center gap-1.5">
+                      {onExportTwin && (
+                        <button
+                          onClick={() => onExportTwin(twin)}
+                          title={t.exportPkgBtn}
+                          aria-label={t.exportPkgBtn}
+                          className="inline-flex items-center justify-center p-1.5 rounded-md bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-sky-200 transition-colors"
+                        >
+                          <Package className="w-3 h-3" />
+                        </button>
+                      )}
                       <button
                         onClick={() => onEditTwin(twin)}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] text-slate-200 transition-colors"

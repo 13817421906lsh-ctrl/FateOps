@@ -54,6 +54,11 @@ const FORBIDDEN_RULES = [
     fix: (p) => `git reset HEAD -- "${p}"`,
   },
   {
+    label: 'Local gateway audit log (roster/twins/.gateway-audit.local.json)',
+    match: (p) => /^roster\/twins\/\.gateway-audit\.local\.json$/i.test(p),
+    fix: (p) => `git reset HEAD -- "${p}"`,
+  },
+  {
     label: 'Local private agent twin (roster/twins/*/)',
     match: (p) => /^roster\/twins\/.+/.test(p) && p !== 'roster/twins/.gitkeep',
     fix: (p) => `git reset HEAD -- "${p}"`,

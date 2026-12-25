@@ -713,6 +713,54 @@ export interface TwinLeaseKeyRecord {
 
 export type PublicTwinLeaseSummary = Omit<TwinLeaseKeyRecord, 'keyHash'>;
 
+// v1.1.0 — Time-Bounded Lease Lifecycle, Gateway Audit Log & .fatepkg Exchange
+export type TwinLeaseLifecycleStatus = 'active' | 'expired' | 'exhausted' | 'revoked';
+
+export type GatewayAuditChannel = 'openai_proxy' | 'web_hire';
+
+export interface GatewayAuditEntry {
+  id: string;
+  timestamp: string;
+  twinId: string;
+  channel: GatewayAuditChannel;
+  leaseId?: string;
+  keyMasked?: string;
+  adapterKind: string;
+  status: number;
+  durationMs: number;
+  promptTokensEst?: number;
+  completionTokensEst?: number;
+  leakBlocked: boolean;
+  errorCode?: string;
+}
+
+export interface GatewayAuditSummary {
+  totalCalls: number;
+  leakBlockedCount: number;
+  deniedCount: number;
+  errorCount: number;
+}
+
+export type FatePackageKind = 'public_card' | 'sealed_core';
+
+export interface FateSealedCorePayload {
+  kdf: 'scrypt';
+  cipher: 'aes-256-gcm';
+  saltBase64: string;
+  ivBase64: string;
+  authTagBase64: string;
+  ciphertextBase64: string;
+  sealedChecksumSha256: string;
+  includesUpstream: boolean;
+}
+
+export interface FatePackageEnvelope {
+  formatVersion: 'fatepkg-1.1';
+  packageKind: FatePackageKind;
+  manifest: FatePackageManifestPreview;
+  encryptedCore?: FateSealedCorePayload;
+}
+
 export interface FatePackageManifestPreview {
   formatVersion: 'fatepkg-manifest-1.0';
   twinId: string;

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAgentTwin } from '@/lib/agent-twins';
+import { appendGatewayAuditEntry } from '@/lib/gateway-audit';
 import { checkTwinLease } from '@/lib/hire-gateway';
 import { executeTwinViaCoreOrUpstream } from '@/lib/marketplace-router';
 import type { Locale, TwinHireLeaseContext } from '@/lib/types';
@@ -28,10 +29,20 @@ export async function POST(
       return NextResponse.json({ error: 'prompt is required' }, { status: 400 });
     }
     const locale: Locale = body.locale === 'en' ? 'en' : 'zh';
+    const startedAt = Date.now();
 
     // Step 1: Pluggable Lease Gateway Check
     const lease = checkTwinLease(twin, body.leaseContext);
     if (!lease.allowed) {
+      await appendGatewayAuditEntry({
+        twinId: twin.id,
+        channel: 'web_hire',
+        adapterKind: 'lease_gateway',
+        status: 403,
+        durationMs: Date.now() - startedAt,
+        leakBlocked: false,
+        errorCode: 'lease_denied',
+      }).catch(() => undefined);
       return NextResponse.json(
         {
           error: lease.reason || 'Twin lease check failed.',
@@ -47,6 +58,17 @@ export async function POST(
         clientScopeId: body.clientScopeId,
       });
 
+      await appendGatewayAuditEntry({
+        twinId: twin.id,
+        channel: 'web_hire',
+        adapterKind: outcome.adapterKind,
+        status: 200,
+        durationMs: outcome.durationMs ?? Date.now() - startedAt,
+        promptTokensEst: Math.max(1, Math.ceil(prompt.length / 4)),
+        completionTokensEst: Math.max(1, Math.ceil(outcome.content.length / 4)),
+        leakBlocked: outcome.leakBlocked,
+      }).catch(() => undefined);
+
       return NextResponse.json({
         ok: true,
         twinId: twin.id,
@@ -57,6 +79,17 @@ export async function POST(
         durationMs: outcome.durationMs,
       });
     } catch (execErr) {
+      await appendGatewayAuditEntry({
+        twinId: twin.id,
+        channel: 'web_hire',
+        adapterKind: twin.upstreamEndpointUrl
+          ? `upstream_${twin.upstreamProtocol ?? 'openai_compatible'}`
+          : twin.providerId || 'local_preview',
+        status: 502,
+        durationMs: Date.now() - startedAt,
+        leakBlocked: false,
+        errorCode: 'upstream_error',
+      }).catch(() => undefined);
       return NextResponse.json(
         {
           error: execErr instanceof Error ? execErr.message : 'Upstream execution failed',

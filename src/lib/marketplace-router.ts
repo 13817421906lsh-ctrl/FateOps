@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { assembleBundlePrompt } from './agent-bundle';
 import { assembleTwinSystemPrompt, getAgentTwin } from './agent-twins';
+import { appendGatewayAuditEntry, GATEWAY_AUDIT_FILE_PATH } from './gateway-audit';
 import {
   checkTwinLease,
   containsExtractionLeak,
@@ -252,10 +253,29 @@ export async function routeOpenAiChatCompletion(
   options: {
     twinsRootDir?: string;
     leasesFilePath?: string;
+    auditFilePath?: string | false;
     now?: Date;
     executor?: TwinExecutorFn;
   } = {}
 ): Promise<RouteOpenAiResult> {
+  const startedAt = Date.now();
+  const resolvedAuditPath =
+    options.auditFilePath === false
+      ? null
+      : typeof options.auditFilePath === 'string'
+        ? options.auditFilePath
+        : options.twinsRootDir || options.leasesFilePath
+          ? null
+          : GATEWAY_AUDIT_FILE_PATH;
+
+  const recordAudit = async (entry: Parameters<typeof appendGatewayAuditEntry>[0]) => {
+    if (!resolvedAuditPath) return;
+    try {
+      await appendGatewayAuditEntry(entry, { auditFilePath: resolvedAuditPath });
+    } catch {
+      // Never break routing because of local audit log write failures
+    }
+  };
   const auth = (params.authorizationHeader ?? '').trim();
   const bearerMatch = auth.match(/^Bearer\s+(.+)$/i);
   if (!bearerMatch) {
@@ -294,6 +314,17 @@ export async function routeOpenAiChatCompletion(
     : requestedModel || leaseRecord.twinId;
 
   if (!modelTwinId || modelTwinId !== leaseRecord.twinId) {
+    await recordAudit({
+      twinId: leaseRecord.twinId,
+      channel: 'openai_proxy',
+      leaseId: leaseRecord.id,
+      keyMasked: leaseRecord.keyMasked,
+      adapterKind: 'lease_gateway',
+      status: 403,
+      durationMs: Date.now() - startedAt,
+      leakBlocked: false,
+      errorCode: 'lease_twin_mismatch',
+    });
     return {
       status: 403,
       body: {
@@ -311,6 +342,17 @@ export async function routeOpenAiChatCompletion(
     sanitizePublic: false,
   });
   if (!twin) {
+    await recordAudit({
+      twinId: modelTwinId,
+      channel: 'openai_proxy',
+      leaseId: leaseRecord.id,
+      keyMasked: leaseRecord.keyMasked,
+      adapterKind: 'lease_gateway',
+      status: 404,
+      durationMs: Date.now() - startedAt,
+      leakBlocked: false,
+      errorCode: 'twin_not_found',
+    });
     return {
       status: 404,
       body: {
@@ -339,6 +381,17 @@ export async function routeOpenAiChatCompletion(
   });
 
   if (!leaseCheck.allowed) {
+    await recordAudit({
+      twinId: twin.id,
+      channel: 'openai_proxy',
+      leaseId: leaseRecord.id,
+      keyMasked: leaseRecord.keyMasked,
+      adapterKind: 'lease_gateway',
+      status: 403,
+      durationMs: Date.now() - startedAt,
+      leakBlocked: false,
+      errorCode: 'lease_denied',
+    });
     return {
       status: 403,
       body: {
@@ -373,9 +426,36 @@ export async function routeOpenAiChatCompletion(
   }
 
   const locale: Locale = params.payload.locale === 'en' ? 'en' : 'zh';
-  const outcome = await executeTwinViaCoreOrUpstream(twin, promptText, locale, {
-    executor: options.executor,
-  });
+  let outcome: TwinExecutionOutcome;
+  try {
+    outcome = await executeTwinViaCoreOrUpstream(twin, promptText, locale, {
+      executor: options.executor,
+    });
+  } catch (execErr) {
+    await recordAudit({
+      twinId: twin.id,
+      channel: 'openai_proxy',
+      leaseId: leaseRecord.id,
+      keyMasked: leaseRecord.keyMasked,
+      adapterKind: twin.upstreamEndpointUrl
+        ? `upstream_${twin.upstreamProtocol ?? 'openai_compatible'}`
+        : twin.providerId || 'local_preview',
+      status: 502,
+      durationMs: Date.now() - startedAt,
+      leakBlocked: false,
+      errorCode: 'upstream_error',
+    });
+    return {
+      status: 502,
+      body: {
+        error: {
+          message: execErr instanceof Error ? execErr.message : 'Upstream execution failed',
+          type: 'upstream_error',
+          code: 'upstream_error',
+        },
+      },
+    };
+  }
 
   await recordLeaseKeyUsage(leaseRecord.id, {
     leasesFilePath: options.leasesFilePath,
@@ -383,6 +463,19 @@ export async function routeOpenAiChatCompletion(
 
   const promptTokens = Math.max(1, Math.ceil(promptText.length / 4));
   const completionTokens = Math.max(1, Math.ceil(outcome.content.length / 4));
+
+  await recordAudit({
+    twinId: twin.id,
+    channel: 'openai_proxy',
+    leaseId: leaseRecord.id,
+    keyMasked: leaseRecord.keyMasked,
+    adapterKind: outcome.adapterKind,
+    status: 200,
+    durationMs: outcome.durationMs ?? Date.now() - startedAt,
+    promptTokensEst: promptTokens,
+    completionTokensEst: completionTokens,
+    leakBlocked: outcome.leakBlocked,
+  });
 
   return {
     status: 200,
