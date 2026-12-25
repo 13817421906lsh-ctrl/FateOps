@@ -511,9 +511,10 @@ export function TalentDirectory({
                           onClick={() => onExportTwin(twin)}
                           title={t.exportPkgBtn}
                           aria-label={t.exportPkgBtn}
-                          className="inline-flex items-center justify-center p-1.5 rounded-md bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-sky-200 transition-colors"
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-[10px] font-medium text-slate-200 hover:text-sky-200 transition-colors"
                         >
-                          <Package className="w-3 h-3" />
+                          <Package className="w-3 h-3 text-sky-300" />
+                          {t.cardExportBtn}
                         </button>
                       )}
                       <button

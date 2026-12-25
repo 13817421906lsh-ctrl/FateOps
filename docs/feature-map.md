@@ -58,7 +58,8 @@ This map documents FateOps's core user-facing workflows across the **Talent Hub 
   - Verified by `tests/marketplace-routing-gateway.test.ts` and `tests/v110-governance-audit-fatepkg.test.ts`.
 
 ### 5. `.fatepkg` Public Card & AES-256-GCM Sealed Core Exchange (v1.1.0)
-- **UI Entry**: `TalentDirectory` sidebar **Import `.fatepkg` / 导入分身包** button and card / `TwinHirePanel` **Export `.fatepkg` / 导出分身包** button → `src/components/TwinPackageModal.tsx`.
+- **User Guide**: [`docs/fatepkg-guide.md`](./fatepkg-guide.md) (creator export, employer online lease vs. self-hosted import, API examples & anti-spoofing rules).
+- **UI Entry**: `TalentDirectory` sidebar **Import `.fatepkg` / 导入分身包** button and card **Export / 导出** / `TwinHirePanel` **Export `.fatepkg` / 导出 .fatepkg** button → `src/components/TwinPackageModal.tsx` (includes built-in collapsible guide & **Load Sample Card** button).
 - **Core Module**: `src/lib/fate-package.ts` — Uses Node.js built-in `node:crypto` (`scryptSync` + `aes-256-gcm` + SHA-256 integrity check).
 - **API Endpoint**: `POST /api/twins/package` (`action: 'export' | 'import'`).
 - **Verification Evidence**:

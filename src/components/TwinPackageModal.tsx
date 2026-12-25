@@ -1,6 +1,6 @@
 'use client';
 
-import { Copy, Download, Lock, Package, ShieldCheck, Upload, X } from 'lucide-react';
+import { BookOpen, ChevronDown, ChevronUp, Copy, Download, Lock, Package, ShieldCheck, Sparkles, Upload, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { UI_COPY, getIndustryLabel, getProfessionLabel } from '@/lib/i18n';
 import type {
@@ -43,6 +43,7 @@ export function TwinPackageModal({
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showGuide, setShowGuide] = useState(mode === 'import');
 
   useEffect(() => {
     if (!open) return;
@@ -56,7 +57,48 @@ export function TwinPackageModal({
     setImportVisibility('private');
     setError(null);
     setBusy(false);
+    setShowGuide(mode === 'import');
   }, [open, mode, twin?.id]);
+
+  const handleLoadSampleCard = () => {
+    const sample: FatePackageEnvelope = {
+      formatVersion: 'fatepkg-1.1',
+      packageKind: 'public_card',
+      manifest: {
+        formatVersion: 'fatepkg-manifest-1.0',
+        twinId: 'sample_contract_counsel',
+        name: '林律 · 跨境 SaaS 合同顾问 (Sample Card)',
+        tagline: '专注企业级 MSA/DPA 条款风控与续约谈判底线 / Cross-border SaaS MSA & DPA Reviewer',
+        visibility: 'private',
+        sourceKind: 'in_app',
+        industryId: 'legal_finance',
+        professionId: 'contract_counsel',
+        capabilityLevel: 'L4',
+        specialties: ['SaaS MSA', 'DPA / SCC', 'Liability Cap'],
+        persona: {
+          age: 38,
+          ageStage: 'mid_career',
+          currentMbti: 'INTJ',
+          zodiac: 'capricorn',
+          bloodType: 'A',
+        },
+        stats: {
+          selfRatingAvg: null,
+          selfReviewCount: 0,
+          employerRatingAvg: null,
+          employerReviewCount: 0,
+          completedJobs: 0,
+          starTier: 3,
+          isGoldEmployee: false,
+        },
+        coreChecksumSha256: '0000000000000000000000000000000000000000000000000000000000000000',
+        encryptionReady: true,
+        exportedAt: new Date().toISOString(),
+      },
+    };
+    setImportText(`${JSON.stringify(sample, null, 2)}\n`);
+    setError(null);
+  };
 
   const parsedImport = useMemo<FatePackageEnvelope | null>(() => {
     if (!importText.trim()) return null;
@@ -195,6 +237,32 @@ export function TwinPackageModal({
             </div>
           )}
 
+          {/* Built-in Bilingual Creator & Employer Guide */}
+          <div className="rounded-xl border border-sky-500/25 bg-[#0A1320] overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setShowGuide((v) => !v)}
+              className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left text-xs font-medium text-sky-200 hover:bg-sky-500/10 transition-colors"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <BookOpen className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                {t.pkgGuideTitle}
+              </span>
+              {showGuide ? (
+                <ChevronUp className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              )}
+            </button>
+            {showGuide && (
+              <div className="px-3.5 pb-3 pt-1 border-t border-slate-800/80 space-y-1.5 text-[11px] text-slate-300 leading-relaxed">
+                <p>{t.pkgGuideStep1}</p>
+                <p>{t.pkgGuideStep2}</p>
+                <p>{t.pkgGuideStep3}</p>
+              </div>
+            )}
+          </div>
+
           {mode === 'export' && twin ? (
             <>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -303,17 +371,27 @@ export function TwinPackageModal({
                 <span>{t.pkgAntiSpoofNotice}</span>
               </div>
 
-              <div className="flex items-center justify-between gap-2">
-                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 cursor-pointer">
-                  <Upload className="w-3.5 h-3.5 text-sky-300" />
-                  {t.pkgUploadFileBtn}
-                  <input
-                    type="file"
-                    accept=".json,.fatepkg.json,application/json"
-                    onChange={handleFilePick}
-                    className="hidden"
-                  />
-                </label>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 cursor-pointer">
+                    <Upload className="w-3.5 h-3.5 text-sky-300" />
+                    {t.pkgUploadFileBtn}
+                    <input
+                      type="file"
+                      accept=".json,.fatepkg.json,application/json"
+                      onChange={handleFilePick}
+                      className="hidden"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleLoadSampleCard}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-xs text-sky-200"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-sky-300" />
+                    {t.pkgLoadSampleBtn}
+                  </button>
+                </div>
 
                 <select
                   value={importVisibility}

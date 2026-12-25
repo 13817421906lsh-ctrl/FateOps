@@ -7,7 +7,7 @@
 > *"Don't let human experience sit idle — turn real-world expertise into routable AI digital twins."*  
 > **别让真实世界的行业经验闲置——把一线专家的判断力变成可雇佣、可路由的 AI 数字分身。**
 
-[快速上手](#快速上手) · [双向市场闭环](#双向市场闭环) · [隐私与核心隔离](#隐私与核心隔离) · [高级实验室](#高级实验室) · [功能地图](./docs/feature-map.md) · [演进路线](./ROADMAP.md)
+[快速上手](#快速上手) · [双向市场闭环](#双向市场闭环) · [隐私与核心隔离](#隐私与核心隔离) · [`.fatepkg` 使用指南](./docs/fatepkg-guide.md) · [高级实验室](#高级实验室) · [功能地图](./docs/feature-map.md) · [演进路线](./ROADMAP.md)
 
 ## 界面预览
 
