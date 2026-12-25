@@ -1,6 +1,6 @@
 'use client';
 
-import { FileText, Package, ShieldCheck, Sparkles, Upload, X } from 'lucide-react';
+import { FileText, Link2, Package, ShieldCheck, Sparkles, Upload, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
   AGE_STAGES,
@@ -21,6 +21,7 @@ import type {
   TwinBloodType,
   TwinCapabilityLevel,
   TwinSourceKind,
+  TwinUpstreamProtocol,
 } from '@/lib/types';
 
 interface CreateTwinModalProps {
@@ -74,11 +75,17 @@ export function CreateTwinModal({
 }: CreateTwinModalProps) {
   const t = UI_COPY[locale];
 
-  const [channelMode, setChannelMode] = useState<'in_app' | 'import'>('in_app');
+  const [channelMode, setChannelMode] = useState<'in_app' | 'import' | 'external'>('in_app');
   const [importMethod, setImportMethod] = useState<'distilled_bundle' | 'distilled_skill_md'>('distilled_skill_md');
   const [bundles, setBundles] = useState<AgentBundleSummary[]>([]);
   const [distilledSkillMd, setDistilledSkillMd] = useState('');
   const [uploadedFileName, setUploadedFileName] = useState('');
+
+  const [upstreamProtocol, setUpstreamProtocol] = useState<TwinUpstreamProtocol>('openai_compatible');
+  const [upstreamEndpointUrl, setUpstreamEndpointUrl] = useState('');
+  const [upstreamModel, setUpstreamModel] = useState('');
+  const [upstreamAuthHeaderName, setUpstreamAuthHeaderName] = useState('Authorization');
+  const [upstreamAuthToken, setUpstreamAuthToken] = useState('');
 
   const [name, setName] = useState('');
   const [tagline, setTagline] = useState('');
@@ -123,7 +130,7 @@ export function CreateTwinModal({
       });
 
     if (editingTwin) {
-      setChannelMode('in_app');
+      setChannelMode(editingTwin.sourceKind === 'external_endpoint' ? 'external' : 'in_app');
       setName(editingTwin.name);
       setTagline(editingTwin.tagline);
       setVisibility(editingTwin.visibility);
@@ -134,6 +141,11 @@ export function CreateTwinModal({
       setSystemInstructions('');
       setProviderId('');
       setBundleId('');
+      setUpstreamProtocol('openai_compatible');
+      setUpstreamEndpointUrl('');
+      setUpstreamModel('');
+      setUpstreamAuthHeaderName('Authorization');
+      setUpstreamAuthToken('');
       setBirthday(editingTwin.birthday ?? '');
       setMaskBirthDate(editingTwin.maskBirthDate ?? true);
       setAge(editingTwin.age !== undefined ? String(editingTwin.age) : '');
@@ -144,7 +156,7 @@ export function CreateTwinModal({
       setBazi(editingTwin.bazi ?? '');
       setEvolutionNote('');
 
-      // Hydrate creator-only protected core fields via explicit creator view
+      // Hydrate creator-only protected core & upstream fields via explicit creator view
       setLoadingCreatorCore(true);
       fetch(`/api/twins?view=creator&id=${encodeURIComponent(editingTwin.id)}`, { cache: 'no-store' })
         .then((r) => (r.ok ? r.json() : null))
@@ -153,6 +165,12 @@ export function CreateTwinModal({
           setSystemInstructions(d.twin.systemInstructions ?? '');
           setProviderId(d.twin.providerId ?? '');
           setBundleId(d.twin.bundleId ?? '');
+          setUpstreamProtocol(d.twin.upstreamProtocol ?? 'openai_compatible');
+          setUpstreamEndpointUrl(d.twin.upstreamEndpointUrl ?? '');
+          setUpstreamModel(d.twin.upstreamModel ?? '');
+          setUpstreamAuthHeaderName(d.twin.upstreamAuthHeaderName ?? 'Authorization');
+          setUpstreamAuthToken(d.twin.upstreamAuthToken ?? '');
+          if (d.twin.sourceKind === 'external_endpoint') setChannelMode('external');
           if (d.twin.birthday) setBirthday(d.twin.birthday);
         })
         .catch(() => {
@@ -164,6 +182,11 @@ export function CreateTwinModal({
     } else {
       setChannelMode('in_app');
       setImportMethod('distilled_skill_md');
+      setUpstreamProtocol('openai_compatible');
+      setUpstreamEndpointUrl('');
+      setUpstreamModel('');
+      setUpstreamAuthHeaderName('Authorization');
+      setUpstreamAuthToken('');
       setName('');
       setTagline('');
       setVisibility('public');
@@ -227,7 +250,11 @@ export function CreateTwinModal({
     setError(null);
     try {
       const sourceKind: TwinSourceKind =
-        channelMode === 'import' ? importMethod : editingTwin?.sourceKind ?? 'in_app';
+        channelMode === 'external'
+          ? 'external_endpoint'
+          : channelMode === 'import'
+            ? importMethod
+            : editingTwin?.sourceKind ?? 'in_app';
 
       const res = await fetch('/api/twins', {
         method: 'POST',
@@ -252,6 +279,15 @@ export function CreateTwinModal({
               : undefined,
           providerId: providerId || undefined,
           bundleId: bundleId.trim() || undefined,
+          upstreamEndpointUrl:
+            channelMode === 'external' ? upstreamEndpointUrl.trim() || undefined : undefined,
+          upstreamProtocol: channelMode === 'external' ? upstreamProtocol : undefined,
+          upstreamModel:
+            channelMode === 'external' ? upstreamModel.trim() || undefined : undefined,
+          upstreamAuthHeaderName:
+            channelMode === 'external' ? upstreamAuthHeaderName.trim() || undefined : undefined,
+          upstreamAuthToken:
+            channelMode === 'external' ? upstreamAuthToken.trim() || undefined : undefined,
           birthday: birthday.trim() || undefined,
           maskBirthDate,
           age: age.trim() ? Number(age) : undefined,
@@ -291,21 +327,21 @@ export function CreateTwinModal({
           </button>
         </div>
 
-        {/* Dual-Channel Creation Mode Tabs */}
-        {!editingTwin && (
-          <div className="px-5 pt-3 pb-2 bg-[#0D1320] border-b border-slate-800/80 flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setChannelMode('in_app')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
-                channelMode === 'in_app'
-                  ? 'bg-sky-500/20 border-sky-400/50 text-sky-200'
-                  : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              {t.tabCreateInApp}
-            </button>
+        {/* Tri-Channel Creation Mode Tabs */}
+        <div className="px-5 pt-3 pb-2 bg-[#0D1320] border-b border-slate-800/80 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setChannelMode('in_app')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+              channelMode === 'in_app'
+                ? 'bg-sky-500/20 border-sky-400/50 text-sky-200'
+                : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            {t.tabCreateInApp}
+          </button>
+          {!editingTwin && (
             <button
               type="button"
               onClick={() => setChannelMode('import')}
@@ -318,8 +354,20 @@ export function CreateTwinModal({
               <Upload className="w-3.5 h-3.5" />
               {t.tabImportDistilled}
             </button>
-          </div>
-        )}
+          )}
+          <button
+            type="button"
+            onClick={() => setChannelMode('external')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+              channelMode === 'external'
+                ? 'bg-violet-500/20 border-violet-400/50 text-violet-200'
+                : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Link2 className="w-3.5 h-3.5" />
+            {t.tabExternalEndpoint}
+          </button>
+        </div>
 
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 space-y-5">
           {error && (
@@ -333,6 +381,68 @@ export function CreateTwinModal({
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             <span>{t.protectedCoreNotice}</span>
           </div>
+
+          {/* External Upstream Agent Panel (Supply-Side Routing) */}
+          {channelMode === 'external' && (
+            <section className="rounded-xl border border-violet-500/35 bg-[#0A111C] p-4 space-y-3">
+              <div className="text-xs font-mono uppercase tracking-wider text-violet-300">
+                {t.upstreamTitle}
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs text-slate-300 mb-1">{t.upstreamProtocolLabel}</label>
+                  <select
+                    value={upstreamProtocol}
+                    onChange={(e) => setUpstreamProtocol(e.target.value as TwinUpstreamProtocol)}
+                    className="w-full rounded-lg bg-[#090D14] border border-slate-700 px-2.5 py-1.5 text-xs text-slate-100"
+                  >
+                    <option value="openai_compatible">openai_compatible</option>
+                    <option value="webhook">webhook</option>
+                  </select>
+                </div>
+                <div className="md:col-span-2">
+                  <label className="block text-xs text-slate-300 mb-1">{t.upstreamEndpointLabel}</label>
+                  <input
+                    required
+                    type="url"
+                    placeholder="http://localhost:3000/api/v1"
+                    value={upstreamEndpointUrl}
+                    onChange={(e) => setUpstreamEndpointUrl(e.target.value)}
+                    className="w-full rounded-lg bg-[#090D14] border border-slate-700 px-3 py-1.5 text-xs font-mono text-slate-100"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs text-slate-300 mb-1">{t.upstreamModelLabel}</label>
+                  <input
+                    placeholder="my-custom-agent-v1"
+                    value={upstreamModel}
+                    onChange={(e) => setUpstreamModel(e.target.value)}
+                    className="w-full rounded-lg bg-[#090D14] border border-slate-700 px-3 py-1.5 text-xs font-mono text-slate-100"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-slate-300 mb-1">{t.upstreamAuthHeaderLabel}</label>
+                  <input
+                    value={upstreamAuthHeaderName}
+                    onChange={(e) => setUpstreamAuthHeaderName(e.target.value)}
+                    className="w-full rounded-lg bg-[#090D14] border border-slate-700 px-3 py-1.5 text-xs font-mono text-slate-100"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-slate-300 mb-1">{t.upstreamAuthTokenLabel}</label>
+                  <input
+                    type="password"
+                    placeholder="sk-..."
+                    value={upstreamAuthToken}
+                    onChange={(e) => setUpstreamAuthToken(e.target.value)}
+                    className="w-full rounded-lg bg-[#090D14] border border-slate-700 px-3 py-1.5 text-xs font-mono text-slate-100"
+                  />
+                </div>
+              </div>
+            </section>
+          )}
 
           {/* Distilled Import Panel */}
           {channelMode === 'import' && !editingTwin && (

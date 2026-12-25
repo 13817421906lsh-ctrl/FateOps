@@ -99,29 +99,45 @@ export default function FateOpsConsolePage() {
   );
 
   const loadTasks = useCallback(async () => {
-    const res = await fetch('/api/tasks', { cache: 'no-store' });
-    if (!res.ok) return [];
-    const data = (await res.json()) as { tasks: TaskSummary[] };
-    setTasks(data.tasks ?? []);
-    return data.tasks ?? [];
+    try {
+      const res = await fetch('/api/tasks', { cache: 'no-store' });
+      if (!res.ok) return [];
+      const data = (await res.json()) as { tasks: TaskSummary[] };
+      setTasks(data.tasks ?? []);
+      return data.tasks ?? [];
+    } catch {
+      return [];
+    }
   }, []);
 
-  const loadTaskDetail = useCallback(async (id: string) => {
-    const res = await fetch(`/api/tasks/${encodeURIComponent(id)}`, { cache: 'no-store' });
-    if (!res.ok) return;
-    const data = (await res.json()) as TaskDetailResponse;
-    setTaskDetail(data);
-    setSelectedSlotId((prev) => {
-      if (prev && data.meta.slots.some((s) => s.slotId === prev)) return prev;
-      return data.meta.slots[0]?.slotId ?? null;
-    });
+  const loadTaskDetail = useCallback(async (id: string, signal?: AbortSignal) => {
+    try {
+      const res = await fetch(`/api/tasks/${encodeURIComponent(id)}`, {
+        cache: 'no-store',
+        signal,
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as TaskDetailResponse;
+      if (signal?.aborted) return;
+      setTaskDetail(data);
+      setSelectedSlotId((prev) => {
+        if (prev && data.meta.slots.some((s) => s.slotId === prev)) return prev;
+        return data.meta.slots[0]?.slotId ?? null;
+      });
+    } catch {
+      // Ignore transient network failures (unmount, dev HMR reload, or browser extensions)
+    }
   }, []);
 
   const loadRoster = useCallback(async () => {
-    const res = await fetch('/api/roster', { cache: 'no-store' });
-    if (!res.ok) return;
-    const data = (await res.json()) as { employees: RosterEmployee[] };
-    setRoster(data.employees ?? []);
+    try {
+      const res = await fetch('/api/roster', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = (await res.json()) as { employees: RosterEmployee[] };
+      setRoster(data.employees ?? []);
+    } catch {
+      // Ignore transient network failures
+    }
   }, []);
 
   const loadTwins = useCallback(async () => {
@@ -133,6 +149,8 @@ export default function FateOpsConsolePage() {
       const list = data.twins ?? [];
       setTwins(list);
       setHiringTwin((prev) => (prev ? list.find((item) => item.id === prev.id) ?? prev : null));
+    } catch {
+      // Ignore transient network failures
     } finally {
       setTwinsLoading(false);
     }
@@ -162,50 +180,61 @@ export default function FateOpsConsolePage() {
 
   // Initial bootstrap
   useEffect(() => {
+    let cancelled = false;
     async function init() {
       try {
         const [statusRes, providersRes, traitsRes, rosterRes, taskList] = await Promise.all([
-          fetch('/api/status', { cache: 'no-store' }),
-          fetch('/api/providers', { cache: 'no-store' }),
-          fetch('/api/traits', { cache: 'no-store' }),
-          fetch('/api/roster', { cache: 'no-store' }),
+          fetch('/api/status', { cache: 'no-store' }).catch(() => null),
+          fetch('/api/providers', { cache: 'no-store' }).catch(() => null),
+          fetch('/api/traits', { cache: 'no-store' }).catch(() => null),
+          fetch('/api/roster', { cache: 'no-store' }).catch(() => null),
           loadTasks(),
           loadTwins(),
         ]);
 
-        if (statusRes.ok) setEngineStatus((await statusRes.json()) as EngineStatus);
-        if (providersRes.ok) {
+        if (cancelled) return;
+        if (statusRes?.ok) setEngineStatus((await statusRes.json()) as EngineStatus);
+        if (providersRes?.ok) {
           const pd = (await providersRes.json()) as { providers: PublicProviderSummary[] };
           setProviders(pd.providers ?? []);
         }
-        if (traitsRes.ok) setTraits((await traitsRes.json()) as TraitsDB);
-        if (rosterRes.ok) {
+        if (traitsRes?.ok) setTraits((await traitsRes.json()) as TraitsDB);
+        if (rosterRes?.ok) {
           const rd = (await rosterRes.json()) as { employees: RosterEmployee[] };
           setRoster(rd.employees ?? []);
         }
 
         const defaultTask =
           taskList.find((t) => t.id === 'task_000_demo')?.id ?? taskList[0]?.id ?? null;
-        if (defaultTask) {
+        if (defaultTask && !cancelled) {
           setActiveTaskId(defaultTask);
           await loadTaskDetail(defaultTask);
         }
+      } catch {
+        // Ignore transient bootstrap fetch failures (dev HMR / offline tab)
       } finally {
-        setInitialLoading(false);
+        if (!cancelled) setInitialLoading(false);
       }
     }
     void init();
+    return () => {
+      cancelled = true;
+    };
   }, [loadTaskDetail, loadTasks, loadTwins]);
 
-  // Live App-Bridge polling every 3s when tab is visible
+  // Live App-Bridge polling every 3s ONLY in Lab mode when a task is active and tab is visible
   useEffect(() => {
-    if (!activeTaskId) return;
+    if (viewMode !== 'lab' || !activeTaskId) return;
+    const controller = new AbortController();
     const timer = window.setInterval(() => {
-      if (document.hidden) return;
-      void loadTaskDetail(activeTaskId);
+      if (document.hidden || controller.signal.aborted) return;
+      void loadTaskDetail(activeTaskId, controller.signal);
     }, 3000);
-    return () => window.clearInterval(timer);
-  }, [activeTaskId, loadTaskDetail]);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+    };
+  }, [viewMode, activeTaskId, loadTaskDetail]);
 
   const handleSelectTask = async (id: string) => {
     setActiveTaskId(id);

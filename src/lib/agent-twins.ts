@@ -25,6 +25,7 @@ import type {
   TwinBloodType,
   TwinCapabilityLevel,
   TwinSourceKind,
+  TwinUpstreamProtocol,
 } from './types';
 
 export const TWINS_DIR = path.join(process.cwd(), 'roster', 'twins');
@@ -125,12 +126,28 @@ export function computeTwinStats(reviews: AgentTwinReview[]): AgentTwinStats {
 }
 
 export function computeTwinCoreChecksum(
-  twin: Pick<AgentTwinProfile, 'systemInstructions' | 'bundleId' | 'providerId'>
+  twin: Pick<
+    AgentTwinProfile,
+    |
+      'systemInstructions'
+    | 'bundleId'
+    | 'providerId'
+    | 'upstreamEndpointUrl'
+    | 'upstreamProtocol'
+    | 'upstreamModel'
+    | 'upstreamAuthHeaderName'
+    | 'upstreamAuthToken'
+  >
 ): string {
   const payload = JSON.stringify({
     systemInstructions: (twin.systemInstructions ?? '').trim(),
     bundleId: twin.bundleId ?? null,
     providerId: twin.providerId ?? null,
+    upstreamEndpointUrl: twin.upstreamEndpointUrl ?? null,
+    upstreamProtocol: twin.upstreamProtocol ?? null,
+    upstreamModel: twin.upstreamModel ?? null,
+    upstreamAuthHeaderName: twin.upstreamAuthHeaderName ?? null,
+    upstreamAuthToken: twin.upstreamAuthToken ?? null,
   });
   return crypto.createHash('sha256').update(payload, 'utf-8').digest('hex');
 }
@@ -148,9 +165,9 @@ export function sanitizeTwinForPublic(twin: AgentTwinProfile): AgentTwinProfile 
 }
 
 /**
- * v1.0.1 — Strictly separates Public Manifest from Protected Core.
+ * v1.0.1 & v1.0.2 — Strictly separates Public Manifest from Protected Core & Upstream.
  * Employer-facing API responses MUST use this helper so raw `systemInstructions`,
- * `providerId`, `bundleId`, and masked `birthday` never leave the server.
+ * `providerId`, `bundleId`, upstream endpoint/auth credentials, and masked `birthday` never leave the server.
  */
 export function toPublicTwinSummary(twin: AgentTwinProfile): PublicAgentTwinSummary {
   const stats = computeTwinStats(twin.reviews ?? []);
@@ -161,7 +178,13 @@ export function toPublicTwinSummary(twin: AgentTwinProfile): PublicAgentTwinSumm
     tagline: twin.tagline,
     visibility: twin.visibility,
     isDemo: twin.isDemo,
-    sourceKind: twin.sourceKind ?? (twin.bundleId ? 'distilled_bundle' : 'in_app'),
+    sourceKind:
+      twin.sourceKind ??
+      (twin.upstreamEndpointUrl
+        ? 'external_endpoint'
+        : twin.bundleId
+          ? 'distilled_bundle'
+          : 'in_app'),
     coreChecksumSha256,
     createdAt: twin.createdAt,
     updatedAt: twin.updatedAt,
@@ -179,8 +202,11 @@ export function toPublicTwinSummary(twin: AgentTwinProfile): PublicAgentTwinSumm
     personaEvolutionLog: twin.personaEvolutionLog ? [...twin.personaEvolutionLog] : undefined,
     reviews: [...(twin.reviews ?? [])],
     stats,
-    hasProtectedCore: Boolean(twin.systemInstructions?.trim() || twin.bundleId),
+    hasProtectedCore: Boolean(
+      twin.systemInstructions?.trim() || twin.bundleId || twin.upstreamEndpointUrl
+    ),
     hasBundleAttached: Boolean(twin.bundleId),
+    hasExternalUpstream: Boolean(twin.upstreamEndpointUrl),
   };
   if (!twin.maskBirthDate && twin.birthday) {
     summary.birthday = twin.birthday;
@@ -367,6 +393,11 @@ export interface UpsertTwinInput {
   distilledSkillMd?: string;
   providerId?: string;
   bundleId?: string;
+  upstreamEndpointUrl?: string;
+  upstreamProtocol?: TwinUpstreamProtocol;
+  upstreamModel?: string;
+  upstreamAuthHeaderName?: string;
+  upstreamAuthToken?: string;
   birthday?: string;
   maskBirthDate?: boolean;
   zodiac?: string;
@@ -426,16 +457,33 @@ export async function upsertAgentTwin(
 
   const normalizedBundleId = input.bundleId?.trim() || undefined;
   const rawDistilledMd = input.distilledSkillMd?.trim() || '';
+  const upstreamEndpointUrl = input.upstreamEndpointUrl?.trim() || existing?.upstreamEndpointUrl;
+  const upstreamProtocol: TwinUpstreamProtocol | undefined =
+    input.upstreamProtocol ?? existing?.upstreamProtocol ?? (upstreamEndpointUrl ? 'openai_compatible' : undefined);
+  const upstreamModel = input.upstreamModel?.trim() || existing?.upstreamModel;
+  const upstreamAuthHeaderName =
+    input.upstreamAuthHeaderName?.trim() || existing?.upstreamAuthHeaderName;
+  const upstreamAuthToken = input.upstreamAuthToken?.trim() || existing?.upstreamAuthToken;
+
   let resolvedInstructions = (input.systemInstructions ?? '').trim();
   const resolvedSourceKind: TwinSourceKind =
     input.sourceKind ??
-    (rawDistilledMd
-      ? 'distilled_skill_md'
-      : normalizedBundleId && !resolvedInstructions
-        ? 'distilled_bundle'
-        : existing?.sourceKind ?? 'in_app');
+    (upstreamEndpointUrl
+      ? 'external_endpoint'
+      : rawDistilledMd
+        ? 'distilled_skill_md'
+        : normalizedBundleId && !resolvedInstructions
+          ? 'distilled_bundle'
+          : existing?.sourceKind ?? 'in_app');
 
-  if (resolvedSourceKind === 'distilled_skill_md' && rawDistilledMd) {
+  if (resolvedSourceKind === 'external_endpoint') {
+    if (!upstreamEndpointUrl || !/^https?:\/\//i.test(upstreamEndpointUrl)) {
+      throw new Error('接入外部 Agent 必须提供有效的 http(s):// 上游 Endpoint URL。');
+    }
+    if (!resolvedInstructions) {
+      resolvedInstructions = `External Agent Twin routed via FateOps protected upstream (${upstreamProtocol ?? 'openai_compatible'}).`;
+    }
+  } else if (resolvedSourceKind === 'distilled_skill_md' && rawDistilledMd) {
     resolvedInstructions = resolvedInstructions
       ? `${resolvedInstructions}\n\n---\n\n${rawDistilledMd}`
       : rawDistilledMd;
@@ -475,6 +523,11 @@ export async function upsertAgentTwin(
     systemInstructions: resolvedInstructions,
     providerId: input.providerId?.trim() || undefined,
     bundleId: normalizedBundleId,
+    upstreamEndpointUrl: resolvedSourceKind === 'external_endpoint' ? upstreamEndpointUrl : undefined,
+    upstreamProtocol: resolvedSourceKind === 'external_endpoint' ? upstreamProtocol : undefined,
+    upstreamModel: resolvedSourceKind === 'external_endpoint' ? upstreamModel : undefined,
+    upstreamAuthHeaderName: resolvedSourceKind === 'external_endpoint' ? upstreamAuthHeaderName : undefined,
+    upstreamAuthToken: resolvedSourceKind === 'external_endpoint' ? upstreamAuthToken : undefined,
     birthday,
     maskBirthDate: input.maskBirthDate !== undefined ? Boolean(input.maskBirthDate) : existing?.maskBirthDate ?? true,
     zodiac,

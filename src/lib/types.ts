@@ -627,7 +627,13 @@ export interface AgentTwinStats {
   isGoldEmployee: boolean;
 }
 
-export type TwinSourceKind = 'in_app' | 'distilled_bundle' | 'distilled_skill_md';
+export type TwinSourceKind =
+  | 'in_app'
+  | 'distilled_bundle'
+  | 'distilled_skill_md'
+  | 'external_endpoint';
+
+export type TwinUpstreamProtocol = 'openai_compatible' | 'webhook';
 
 export interface AgentTwinProfile {
   id: string;
@@ -647,9 +653,14 @@ export interface AgentTwinProfile {
   specialties: string[];
   systemInstructions: string;
 
-  // Backend Binding
+  // Protected Backend & External Upstream Binding (Creator-only, never exposed publicly)
   providerId?: string;
   bundleId?: string;
+  upstreamEndpointUrl?: string;
+  upstreamProtocol?: TwinUpstreamProtocol;
+  upstreamModel?: string;
+  upstreamAuthHeaderName?: string;
+  upstreamAuthToken?: string;
 
   // Innate & Dynamic Persona Layer
   birthday?: string; // YYYY-MM-DD (masked when public & maskBirthDate=true)
@@ -667,14 +678,40 @@ export interface AgentTwinProfile {
   stats: AgentTwinStats;
 }
 
-// v1.0.1 — Public Manifest vs. Protected Core Isolation
+// v1.0.1 & v1.0.2 — Public Manifest vs. Protected Core & Upstream Isolation
 export type PublicAgentTwinSummary = Omit<
   AgentTwinProfile,
-  'systemInstructions' | 'providerId' | 'bundleId'
+  | 'systemInstructions'
+  | 'providerId'
+  | 'bundleId'
+  | 'upstreamEndpointUrl'
+  | 'upstreamProtocol'
+  | 'upstreamModel'
+  | 'upstreamAuthHeaderName'
+  | 'upstreamAuthToken'
 > & {
   hasProtectedCore: boolean;
   hasBundleAttached: boolean;
+  hasExternalUpstream: boolean;
 };
+
+// v1.0.2 — Demand-Side Lease API Key Records
+export interface TwinLeaseKeyRecord {
+  id: string;
+  twinId: string;
+  label: string;
+  keyHash: string;
+  keyMasked: string;
+  mode: TwinLeaseMode;
+  maxCalls?: number;
+  usedCalls: number;
+  expiresAt?: string;
+  revoked: boolean;
+  createdAt: string;
+  lastUsedAt?: string;
+}
+
+export type PublicTwinLeaseSummary = Omit<TwinLeaseKeyRecord, 'keyHash'>;
 
 export interface FatePackageManifestPreview {
   formatVersion: 'fatepkg-manifest-1.0';
