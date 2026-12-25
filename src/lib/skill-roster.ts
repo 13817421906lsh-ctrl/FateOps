@@ -1,8 +1,9 @@
 import fs from 'fs';
 import path from 'path';
 import type { SkillEmployeeBundle } from './types';
+import { DATA_ROOT } from './data-root';
 
-export const SKILLS_DIR = path.join(process.cwd(), 'roster', 'skills');
+export const SKILLS_DIR = path.join(DATA_ROOT, 'roster', 'skills');
 
 const GENERIC_WORDS = new Set([
   'skill',

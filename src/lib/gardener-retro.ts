@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { SubtaskFeedback } from './types';
+import { DATA_ROOT } from './data-root';
 
 export interface RetroRuleCandidate {
   id: string;
@@ -80,7 +81,7 @@ export function runGardenerRetro(options: {
   workspacesDir?: string;
   maxRules?: number;
 } = {}): GardenerRetroReport {
-  const workspacesDir = path.resolve(options.workspacesDir ?? path.join(process.cwd(), 'workspaces'));
+  const workspacesDir = path.resolve(options.workspacesDir ?? path.join(DATA_ROOT, 'workspaces'));
   const maxRules = Math.max(1, Math.min(10, options.maxRules ?? 5));
 
   const bucket = new Map<

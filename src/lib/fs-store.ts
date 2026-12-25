@@ -35,8 +35,9 @@ import type {
   TaskSummary,
   TraitsDB,
 } from './types';
+import { DATA_ROOT } from './data-root';
 
-export const ROOT_DIR = process.cwd();
+export const ROOT_DIR = DATA_ROOT;
 export const WORKSPACES_DIR = path.join(ROOT_DIR, 'workspaces');
 export const CONFIG_DIR = path.join(ROOT_DIR, 'config');
 export const ROSTER_PATH = path.join(ROOT_DIR, 'roster', 'employees.json');

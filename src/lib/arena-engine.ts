@@ -8,8 +8,9 @@ import type {
   ArenaRubricResultInput,
   ArenaRunRecord,
 } from './types';
+import { DATA_ROOT } from './data-root';
 
-export const ARENA_DIR = path.join(process.cwd(), 'arena');
+export const ARENA_DIR = path.join(DATA_ROOT, 'arena');
 export const ARENA_CASES_DIR = path.join(ARENA_DIR, 'cases');
 export const ARENA_RESULTS_PATH = path.join(ARENA_DIR, 'results.local.json');
 

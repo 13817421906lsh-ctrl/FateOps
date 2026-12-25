@@ -28,8 +28,9 @@ import type {
   TwinSourceKind,
   TwinUpstreamProtocol,
 } from './types';
+import { DATA_ROOT } from './data-root';
 
-export const TWINS_DIR = path.join(process.cwd(), 'roster', 'twins');
+export const TWINS_DIR = path.join(DATA_ROOT, 'roster', 'twins');
 const SAFE_TWIN_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/;
 
 export const GOLD_MIN_EMPLOYER_REVIEWS = 3;

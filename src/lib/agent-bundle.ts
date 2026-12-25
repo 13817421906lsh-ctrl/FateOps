@@ -3,8 +3,9 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import type { AgentBundleManifest, AgentBundleSummary } from './types';
+import { DATA_ROOT } from './data-root';
 
-export const BUNDLES_DIR = path.join(process.cwd(), 'roster', 'bundles');
+export const BUNDLES_DIR = path.join(DATA_ROOT, 'roster', 'bundles');
 
 const SAFE_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/;
 const DEFAULT_MAX_MEMORY_CHARS = 12_000;

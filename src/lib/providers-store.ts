@@ -10,8 +10,9 @@ import type {
   PublicProviderSummary,
   WebhookAgentConfig,
 } from './types';
+import { DATA_ROOT } from './data-root';
 
-export const PROVIDERS_LOCAL_PATH = path.join(process.cwd(), 'config', 'providers.local.json');
+export const PROVIDERS_LOCAL_PATH = path.join(DATA_ROOT, 'config', 'providers.local.json');
 
 const ENV_PLACEHOLDER_TOKENS = [
   'your_api_key_here',

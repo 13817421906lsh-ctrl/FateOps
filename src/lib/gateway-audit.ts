@@ -8,9 +8,10 @@ import type {
   GatewayAuditEntry,
   GatewayAuditSummary,
 } from './types';
+import { DATA_ROOT } from './data-root';
 
 export const GATEWAY_AUDIT_FILE_PATH = path.join(
-  process.cwd(),
+  DATA_ROOT,
   'roster',
   'twins',
   '.gateway-audit.local.json'

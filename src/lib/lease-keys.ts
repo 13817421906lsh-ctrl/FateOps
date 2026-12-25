@@ -8,8 +8,9 @@ import type {
   TwinLeaseLifecycleStatus,
   TwinLeaseMode,
 } from './types';
+import { DATA_ROOT } from './data-root';
 
-export const LEASES_FILE_PATH = path.join(process.cwd(), 'roster', 'twins', '.leases.local.json');
+export const LEASES_FILE_PATH = path.join(DATA_ROOT, 'roster', 'twins', '.leases.local.json');
 export const LEASE_KEY_PREFIX = 'fo_lease_';
 
 interface LeaseStoreFile {
