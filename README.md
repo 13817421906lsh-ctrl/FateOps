@@ -8,7 +8,15 @@
 
 [Quick Start](#quick-start) · [How It Works](#two-sided-marketplace-loop) · [Privacy & IP Isolation](#privacy--ip-isolation) · [Advanced Lab](#advanced-lab) · [Feature Map](./docs/feature-map.md) · [Roadmap](./ROADMAP.md)
 
-<!-- screenshots: add bilingual Talent Hub & Deploy to My Agent screenshots here -->
+## Screenshots
+
+| Talent Hub (EN) | Talent Hub (中文) |
+| :---: | :---: |
+| ![FateOps Talent Hub English](docs/assets/talent-hub-en.png) | ![FateOps Talent Hub Chinese](docs/assets/talent-hub-zh.png) |
+
+### Deploy to My Agent (OpenAI-Compatible Lease Gateway)
+
+![FateOps Deploy to My Agent Lease Gateway](docs/assets/deploy-to-my-agent.png)
 
 ---
 

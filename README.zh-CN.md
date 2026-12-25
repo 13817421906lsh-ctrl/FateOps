@@ -9,7 +9,15 @@
 
 [快速上手](#快速上手) · [双向市场闭环](#双向市场闭环) · [隐私与核心隔离](#隐私与核心隔离) · [高级实验室](#高级实验室) · [功能地图](./docs/feature-map.md) · [演进路线](./ROADMAP.md)
 
-<!-- screenshots: add bilingual Talent Hub & Deploy to My Agent screenshots here -->
+## 界面预览
+
+| 人才库（中文） | Talent Hub（English） |
+| :---: | :---: |
+| ![FateOps 人才库中文界面](docs/assets/talent-hub-zh.png) | ![FateOps Talent Hub English](docs/assets/talent-hub-en.png) |
+
+### 接入我的 Agent（OpenAI 兼容租约网关）
+
+![FateOps Deploy to My Agent Lease Gateway](docs/assets/deploy-to-my-agent.png)
 
 ---
 

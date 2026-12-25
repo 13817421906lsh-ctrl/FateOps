@@ -12,16 +12,16 @@ FateOps evolves in four concrete stages — from a local-first multi-agent workb
 - **Firing + 3-Sentence Handoff** (lossy context reset) and **Promotion (`1★ → 5★ SSR`)** with sanitized `community-roster/` Employee Cards.
 - **BYOM Multi-Provider Drawer** (`⚙️ Agents`) and **Universal App-Bridge** (`master_dispatch_command.md`).
 
-## v0.2.1 (P0) — Anti-Goodhart Referee Hotfix (Next)
+## v0.2.1 — Anti-Goodhart Referee Hotfix (Shipped)
 - **No-Fire Pass Gate**: When all slots pass every binary rubric without collapsing into duplicates, default to `synthesize_directly` instead of forcing an unnecessary firing.
 - **Anti-Goodhart Clause**: Explicitly ban rewarding or penalizing slots based on mechanical word counts or synthetic test-count phrasing; anchor decisions strictly on causal chain completeness and operational feasibility.
 - **Preserved-Claims Lock**: Upgrade firing handoffs into two sections — *Verified Pitfalls (≤ 3 sentences)* + *Preserved Winning Chains* so replacements never drop previously discovered insights.
 
-## v0.2.5 (P1) — Full Agent Skill Directory Mounting & Blind Mode
+## v0.2.5 — Full Agent Skill Directory Mounting & Blind Mode (Shipped)
 - **Native Full-Skill Roster (`roster/skills/<name>/`)**: Mount complete multi-file Agent Skill bundles (`SKILL.md` + `references/casebook.md` + `references/voice.md` + `FIDELITY.md`, compatible with open-source distillation ecosystems such as `nuwa-skill` and `colleague-skill`) without truncating core decision trees.
 - **Blind Anonymization Toggle**: Automatically mask real names into anonymous aliases (e.g., `Skill Agent #01`) before Referee evaluation to eliminate halo bias.
 
-## v0.3.0 (P2 & P3) — Universal Personal Agent Adapters & Orca-Style Orchestration
+## v0.3.0 — Universal Personal Agent Adapters & Orca-Style Orchestration (Shipped)
 - **Universal Personal Agent Adapters (`v0.3-P1`)**:
   - **Local CLI Adapter**: Invoke local coding/reasoning CLIs (`claude`, `codex`, custom Python/Node scripts) safely via `spawn(..., { shell: false })`, `stdin`/temp-file prompt injection, `cwd` isolation, and env allowlists.
   - **Custom Webhook Adapter**: Connect personal workflows (Dify, n8n, Coze, FastAPI) via JSON POST with optional Bearer/HMAC-SHA256 signing and dot-path response extraction.
@@ -29,9 +29,21 @@ FateOps evolves in four concrete stages — from a local-first multi-agent workb
   - Keep **Race Mode** for adversarial audits and blind comparisons; add **Orca-Style Coordinator Mode** (`plan.json`) where a Coordinator decomposes complex goals into a validated DAG (Kahn cycle check), dispatches specialist workers in parallel, injects budgeted direct-upstream artifacts, and supports per-subtask feedback revisions, firing/reassignment, and downstream `stale` cascade.
   - **Code Isolation (`v0.3b`)**: Per-worker `git worktree` sandboxes for parallel coding agents.
 
-## v0.4.0 — Portable Agent Bundles & Public Benchmark Arena
+## v0.4.0–v0.4.5 — Portable Agent Bundles, Public Benchmark Arena & Gardener Mode (Shipped)
 - **Portable Agent Bundle Spec**: Physically separate an expert's **Master Blueprint** (soul, decision rules, deterministic validation scripts, private knowledge) from each company's local **Resident Memory** (`company_memory/`), enabling clean multi-company cloning with zero cross-company memory leakage.
 - **Public Vertical Benchmark Arena**: High-noise, cross-module blind benchmarks (e.g., cloud/AI security review, code review, domain compliance) tracking verifiable net lift over baseline models and false-positive rates.
+
+## v1.0.0–v1.0.3 — Bilingual AI Employee Routing Marketplace (Shipped)
+- **Bilingual Talent Hub (`EN / 中文`)**: Zero-dependency i18n dictionary, multi-dimensional screening (industry, profession, `L1–L5`, MBTI, zodiac, blood type, age range, Gold-only), and dynamic persona evolution (`ageStage`, `currentMbti`, `personaEvolutionLog`).
+- **Three-Channel Supply Listing**: In-app builder, distilled `Agent Bundle` / `SKILL.md` import, and external upstream agent routing (`openai_compatible` / `webhook`) with strict public/core isolation (`toPublicTwinSummary`).
+- **Server-Side Upstream Probe (`POST /api/twins/probe`)**: `Test Connection / 测试连通性` button in `CreateTwinModal` with `GET /models` → `404/405` `POST /chat/completions` fallback, timeout guard, and `[REDACTED]` token masking.
+- **Verified Employer Reviews & Gold Promotion**: Strict separation between `creator_self` tests and `employer` reviews (`>= 3` employer reviews & avg `>= 4.5` auto-promotes to Gold Employee).
+- **Revocable Lease Gateway & Demand-Side UX**: SHA-256 hashed `fo_lease_xxx` API keys (`roster/twins/.leases.local.json`), OpenAI-compatible proxy (`POST /api/v1/chat/completions`), anti-extraction guard & leak blocking, `usedCalls / maxCalls` quota progress bars, 5-tool one-click integration snippets (`curl`, `Cursor`, `Claude Code`, `Dify`, `n8n`), and lightweight pure-React Markdown deliverable rendering (`SimpleMarkdown`).
+
+## v1.1.0 — Governance, Audit & Community Exchange (Next)
+- **Lease Expiration Picker**: Configure `expiresAt` presets (24h / 7d / 30d / custom) directly when minting `fo_lease_xxx` keys in `TwinHirePanel`.
+- **Gateway Audit Log**: Local gitignored call log recording timestamp, twin ID, masked lease ID, adapter kind, HTTP status, latency, and `leakBlocked` events.
+- **Sanitized Twin Card Export / Import (JSON)**: Share stripped public digital twin cards safely via community PRs without ever exporting protected instructions or upstream credentials.
 
 ## Phase 3 — AI Talent Exchange & Double-Blind Clean Room (Vision)
 - **Double-Blind Confidential Execution**:

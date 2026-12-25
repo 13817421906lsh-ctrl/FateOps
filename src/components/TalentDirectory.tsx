@@ -295,7 +295,9 @@ export function TalentDirectory({
 
         <div className="flex-1 overflow-y-auto p-6">
           {loading ? (
-            <div className="text-center py-16 text-xs text-slate-400">Loading...</div>
+            <div className="text-center py-16 text-xs text-slate-400">
+              {locale === 'zh' ? '加载中…' : 'Loading...'}
+            </div>
           ) : filtered.length === 0 ? (
             <div className="rounded-xl border border-dashed border-slate-800 py-16 px-6 text-center text-xs text-slate-400">
               {t.emptyDirectory}
@@ -394,19 +396,28 @@ export function TalentDirectory({
 
                   {/* Footer: Rating + Actions */}
                   <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between gap-2">
-                    <div className="text-[11px] font-mono">
+                    <div className="text-[11px] font-mono min-w-0">
                       {twin.stats.employerRatingAvg !== null ? (
-                        <span className="inline-flex items-center gap-1 text-amber-300">
-                          <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                        <span className="inline-flex items-center gap-1 text-amber-300 whitespace-nowrap">
+                          <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400 shrink-0" />
                           {twin.stats.employerRatingAvg.toFixed(2)}
-                          <span className="text-slate-500">
-                            ({twin.stats.employerReviewCount} {t.employerReviews})
+                          <span className="text-slate-500 text-[10px]">
+                            ({twin.stats.employerReviewCount}{' '}
+                            {locale === 'en' && twin.stats.employerReviewCount === 1
+                              ? 'review'
+                              : locale === 'en'
+                                ? 'reviews'
+                                : t.employerReviews})
                           </span>
                         </span>
                       ) : (
-                        <span className="text-slate-500 text-[10px]">
+                        <span className="text-slate-500 text-[10px] whitespace-nowrap">
                           {twin.stats.selfReviewCount > 0
-                            ? `${twin.stats.selfReviewCount} ${t.selfReviews}`
+                            ? `${twin.stats.selfReviewCount} ${
+                                locale === 'en' && twin.stats.selfReviewCount === 1
+                                  ? 'self test'
+                                  : t.selfReviews
+                              }`
                             : t.noEmployerReviews}
                         </span>
                       )}

@@ -22,7 +22,10 @@ import {
   getProfessionLabel,
   getZodiacLabel,
 } from '@/lib/i18n';
+import { SimpleMarkdown } from './SimpleMarkdown';
 import type { Locale, PublicAgentTwinSummary, PublicTwinLeaseSummary } from '@/lib/types';
+
+type IntegrationToolTab = 'curl' | 'cursor' | 'claude' | 'dify' | 'n8n';
 
 interface TwinHirePanelProps {
   twin: PublicAgentTwinSummary;
@@ -59,6 +62,7 @@ export function TwinHirePanel({
   const [issuingLease, setIssuingLease] = useState(false);
   const [newlyIssuedKey, setNewlyIssuedKey] = useState<string | null>(null);
   const [originUrl, setOriginUrl] = useState('http://localhost:3000');
+  const [snippetTab, setSnippetTab] = useState<IntegrationToolTab>('curl');
 
   useEffect(() => {
     if (typeof window !== 'undefined' && window.location?.origin) {
@@ -96,7 +100,7 @@ export function TwinHirePanel({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || '签发密钥失败');
+      if (!res.ok) throw new Error(data.error || (locale === 'zh' ? '签发密钥失败' : 'Failed to issue lease key'));
       setNewlyIssuedKey(String(data.plainKey ?? ''));
       setLeaseLabel('');
       setLeaseMaxCalls('');
@@ -106,7 +110,7 @@ export function TwinHirePanel({
         'ok'
       );
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : '签发失败', 'err');
+      onNotify(err instanceof Error ? err.message : (locale === 'zh' ? '签发失败' : 'Issue failed'), 'err');
     } finally {
       setIssuingLease(false);
     }
@@ -119,11 +123,11 @@ export function TwinHirePanel({
         { method: 'DELETE' }
       );
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || '吊销失败');
+      if (!res.ok) throw new Error(data.error || (locale === 'zh' ? '吊销失败' : 'Failed to revoke lease key'));
       await loadLeases();
       onNotify(locale === 'zh' ? '已吊销该租约密钥' : 'Revoked lease key', 'info');
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : '吊销失败', 'err');
+      onNotify(err instanceof Error ? err.message : (locale === 'zh' ? '吊销失败' : 'Revoke failed'), 'err');
     }
   };
 
@@ -147,7 +151,7 @@ export function TwinHirePanel({
         body: JSON.stringify({ prompt: taskPrompt.trim(), locale }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || '派单执行失败');
+      if (!res.ok) throw new Error(data.error || (locale === 'zh' ? '派单执行失败' : 'Task dispatch failed'));
       setDeliverable(String(data.content ?? ''));
       setExecutionMode(String(data.adapterKind ?? 'preview'));
       onNotify(
@@ -157,7 +161,7 @@ export function TwinHirePanel({
         'ok'
       );
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : '派单失败', 'err');
+      onNotify(err instanceof Error ? err.message : (locale === 'zh' ? '派单失败' : 'Dispatch failed'), 'err');
     } finally {
       setRunning(false);
     }
@@ -180,7 +184,7 @@ export function TwinHirePanel({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || '提交评价失败');
+      if (!res.ok) throw new Error(data.error || (locale === 'zh' ? '提交评价失败' : 'Failed to submit rating'));
       onTwinUpdated(data.twin as PublicAgentTwinSummary);
       setComment('');
       onNotify(
@@ -190,7 +194,7 @@ export function TwinHirePanel({
         'ok'
       );
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : '提交评价失败', 'err');
+      onNotify(err instanceof Error ? err.message : (locale === 'zh' ? '提交评价失败' : 'Submit rating failed'), 'err');
     } finally {
       setSubmitting(false);
     }
@@ -204,7 +208,21 @@ export function TwinHirePanel({
   const gatewayModel = `fateops/${twin.id}`;
   const displayApiKey =
     newlyIssuedKey || leases.find((l) => !l.revoked)?.keyMasked || 'fo_lease_YOUR_KEY';
-  const curlSnippet = `curl -X POST "${gatewayBaseUrl}/chat/completions" \\\n  -H "Authorization: Bearer ${displayApiKey}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model":"${gatewayModel}","messages":[{"role":"user","content":"Hello"}]}'`;
+  const snippetMap: Record<IntegrationToolTab, string> = {
+    curl: `curl -X POST "${gatewayBaseUrl}/chat/completions" \\\n  -H "Authorization: Bearer ${displayApiKey}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model":"${gatewayModel}","messages":[{"role":"user","content":"Hello"}]}'`,
+    cursor: `{\n  "openaiBaseUrl": "${gatewayBaseUrl}",\n  "apiKey": "${displayApiKey}",\n  "model": "${gatewayModel}"\n}`,
+    claude: `export OPENAI_BASE_URL="${gatewayBaseUrl}"\nexport OPENAI_API_KEY="${displayApiKey}"\nexport FATEOPS_TWIN_MODEL="${gatewayModel}"`,
+    dify: `Model Provider: OpenAI-API-compatible\nModel Name: ${gatewayModel}\nAPI Key: ${displayApiKey}\nAPI Endpoint URL: ${gatewayBaseUrl}`,
+    n8n: `Node: HTTP Request (POST)\nURL: ${gatewayBaseUrl}/chat/completions\nHeader Authorization: Bearer ${displayApiKey}\nHeader Content-Type: application/json\nBody (JSON):\n{\n  "model": "${gatewayModel}",\n  "messages": [{ "role": "user", "content": "{{ $json.prompt }}" }]\n}`,
+  };
+  const snippetTabs: Array<{ id: IntegrationToolTab; label: string }> = [
+    { id: 'curl', label: 'curl' },
+    { id: 'cursor', label: 'Cursor' },
+    { id: 'claude', label: 'Claude Code' },
+    { id: 'dify', label: 'Dify' },
+    { id: 'n8n', label: 'n8n' },
+  ];
+  const activeSnippet = snippetMap[snippetTab];
 
   return (
     <div className="flex-1 min-h-0 flex flex-col bg-[#0B0F17] overflow-hidden">
@@ -289,9 +307,7 @@ export function TwinHirePanel({
               )}
             </div>
             {deliverable ? (
-              <div className="text-xs text-slate-200 whitespace-pre-wrap leading-relaxed font-sans">
-                {deliverable}
-              </div>
+              <SimpleMarkdown content={deliverable} />
             ) : (
               <div className="text-xs text-slate-500 py-8 text-center">{t.deliverableEmpty}</div>
             )}
@@ -378,12 +394,32 @@ export function TwinHirePanel({
               </div>
             </div>
 
-            <div className="rounded-lg bg-[#090D14] border border-slate-800 p-2.5">
-              <div className="flex items-center justify-between mb-1">
-                <span className="text-[10px] font-mono text-slate-400">curl</span>
+            <div className="rounded-lg bg-[#090D14] border border-slate-800 p-2.5 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label={t.leaseConfigLabel}>
+                  {snippetTabs.map((tab) => {
+                    const active = snippetTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setSnippetTab(tab.id)}
+                        className={`px-2 py-0.5 rounded text-[10px] font-mono border transition-colors ${
+                          active
+                            ? 'bg-indigo-500/25 border-indigo-400/50 text-indigo-100'
+                            : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    );
+                  })}
+                </div>
                 <button
                   type="button"
-                  onClick={() => handleCopy(curlSnippet, 'curl')}
+                  onClick={() => handleCopy(activeSnippet, snippetTabs.find((x) => x.id === snippetTab)?.label ?? 'snippet')}
                   className="inline-flex items-center gap-1 text-[10px] text-indigo-300 hover:text-indigo-200"
                 >
                   <Copy className="w-3 h-3" />
@@ -391,47 +427,79 @@ export function TwinHirePanel({
                 </button>
               </div>
               <pre className="text-[10px] font-mono text-slate-300 whitespace-pre-wrap break-all leading-relaxed">
-                {curlSnippet}
+                {activeSnippet}
               </pre>
             </div>
 
             {leases.length > 0 ? (
               <div className="space-y-1.5">
-                {leases.map((lease) => (
-                  <div
-                    key={lease.id}
-                    className="flex items-center justify-between gap-2 rounded-lg bg-[#090D14] border border-slate-800 px-2.5 py-1.5 text-[11px]"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-mono text-slate-200">{lease.keyMasked}</span>
-                        <span
-                          className={`text-[10px] px-1.5 py-0.5 rounded ${
-                            lease.revoked
-                              ? 'bg-rose-500/20 text-rose-300'
-                              : 'bg-emerald-500/20 text-emerald-300'
-                          }`}
+                {leases.map((lease) => {
+                  const hasQuota = lease.maxCalls !== undefined && lease.maxCalls > 0;
+                  const pct = hasQuota
+                    ? Math.min(100, Math.round((lease.usedCalls / (lease.maxCalls as number)) * 100))
+                    : 0;
+                  const remaining = hasQuota
+                    ? Math.max(0, (lease.maxCalls as number) - lease.usedCalls)
+                    : 0;
+                  const barColor =
+                    lease.revoked || pct >= 100
+                      ? 'bg-rose-500'
+                      : pct >= 75
+                        ? 'bg-amber-400'
+                        : 'bg-emerald-400';
+
+                  return (
+                    <div
+                      key={lease.id}
+                      className="flex items-center justify-between gap-2 rounded-lg bg-[#090D14] border border-slate-800 px-2.5 py-2 text-[11px]"
+                    >
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono text-slate-200">{lease.keyMasked}</span>
+                          <span
+                            className={`text-[10px] px-1.5 py-0.5 rounded ${
+                              lease.revoked
+                                ? 'bg-rose-500/20 text-rose-300'
+                                : 'bg-emerald-500/20 text-emerald-300'
+                            }`}
+                          >
+                            {lease.revoked ? t.revokedBadge : t.activeLeaseBadge}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400">
+                          <span className="truncate">
+                            {lease.label} · {lease.usedCalls}
+                            {hasQuota ? `/${lease.maxCalls}` : ''}
+                            {locale === 'zh' ? ' 次调用' : ' calls'}
+                          </span>
+                          {hasQuota && (
+                            <span className="font-mono text-slate-400 shrink-0">
+                              {pct}% · {t.leaseUsageRemaining} {remaining}
+                            </span>
+                          )}
+                        </div>
+                        {hasQuota && (
+                          <div className="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all ${barColor}`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        )}
+                      </div>
+                      {!lease.revoked && (
+                        <button
+                          type="button"
+                          onClick={() => handleRevokeLease(lease.id)}
+                          className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-[10px] text-rose-200"
                         >
-                          {lease.revoked ? t.revokedBadge : t.activeLeaseBadge}
-                        </span>
-                      </div>
-                      <div className="text-[10px] text-slate-400 truncate">
-                        {lease.label} · {lease.usedCalls}
-                        {lease.maxCalls !== undefined ? `/${lease.maxCalls}` : ''} calls
-                      </div>
+                          <Trash2 className="w-3 h-3" />
+                          {t.revokeLeaseBtn}
+                        </button>
+                      )}
                     </div>
-                    {!lease.revoked && (
-                      <button
-                        type="button"
-                        onClick={() => handleRevokeLease(lease.id)}
-                        className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-[10px] text-rose-200"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                        {t.revokeLeaseBtn}
-                      </button>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             ) : (
               <div className="text-[11px] text-slate-500">{t.noLeasesYet}</div>
@@ -535,7 +603,13 @@ export function TwinHirePanel({
                 <div key={rev.id} className="rounded-lg border border-slate-800 bg-slate-900/50 p-3 text-xs space-y-1">
                   <div className="flex items-center justify-between text-[10px] font-mono">
                     <span className={rev.reviewerType === 'employer' ? 'text-emerald-300' : 'text-slate-400'}>
-                      {rev.reviewerType === 'employer' ? 'Employer' : 'Creator Self-Test'}
+                      {rev.reviewerType === 'employer'
+                        ? locale === 'zh'
+                          ? '雇主评价'
+                          : 'Employer'
+                        : locale === 'zh'
+                          ? '创建者自测'
+                          : 'Creator Self-Test'}
                     </span>
                     <span className="text-amber-300">{'★'.repeat(rev.stars)}</span>
                   </div>

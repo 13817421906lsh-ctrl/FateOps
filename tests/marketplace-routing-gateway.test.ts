@@ -15,6 +15,7 @@ import {
   revokeTwinLeaseKey,
 } from '../src/lib/lease-keys';
 import {
+  probeExternalUpstream,
   routeOpenAiChatCompletion,
   type TwinExecutorFn,
 } from '../src/lib/marketplace-router';
@@ -305,5 +306,129 @@ describe('marketplace routing gateway & lease keys (v1.0.2)', () => {
     const check = mod.checkGitStatusHygiene('?? roster/twins/.leases.local.json\n');
     assert.equal(check.ok, false);
     assert.ok(check.violations.some((v) => v.path === 'roster/twins/.leases.local.json'));
+  });
+});
+
+describe('probeExternalUpstream (v1.0.3)', () => {
+  it('succeeds on openai_compatible GET /models 200 with latency', async () => {
+    const calls: Array<{ url: string; method: string; auth: string | null }> = [];
+    const fakeFetch: typeof fetch = async (input, init) => {
+      const headers = new Headers(init?.headers);
+      calls.push({
+        url: String(input),
+        method: init?.method ?? 'GET',
+        auth: headers.get('Authorization'),
+      });
+      return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    };
+
+    const res = await probeExternalUpstream(
+      {
+        upstreamEndpointUrl: makeLocalTestEndpoint(18001),
+        upstreamProtocol: 'openai_compatible',
+        upstreamAuthHeaderName: 'Authorization',
+        upstreamAuthToken: 'sk-probe-token-abc',
+      },
+      { fetchImpl: fakeFetch }
+    );
+
+    assert.equal(res.ok, true);
+    assert.equal(res.status, 200);
+    assert.ok(res.latencyMs >= 0);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].method, 'GET');
+    assert.ok(calls[0].url.endsWith('/v1/models'));
+    assert.equal(calls[0].auth, 'Bearer sk-probe-token-abc');
+  });
+
+  it('falls back to POST /chat/completions when GET /models returns 404', async () => {
+    const calls: Array<{ url: string; method: string }> = [];
+    const fakeFetch: typeof fetch = async (input, init) => {
+      const url = String(input);
+      calls.push({ url, method: init?.method ?? 'GET' });
+      if (url.endsWith('/models')) {
+        return new Response('not found', { status: 404 });
+      }
+      return new Response(JSON.stringify({ choices: [] }), { status: 200 });
+    };
+
+    const res = await probeExternalUpstream(
+      {
+        upstreamEndpointUrl: makeLocalTestEndpoint(18002),
+        upstreamProtocol: 'openai_compatible',
+        upstreamModel: 'custom-mep-v1',
+      },
+      { fetchImpl: fakeFetch }
+    );
+
+    assert.equal(res.ok, true);
+    assert.equal(res.status, 200);
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].method, 'GET');
+    assert.ok(calls[1].url.endsWith('/v1/chat/completions'));
+    assert.equal(calls[1].method, 'POST');
+  });
+
+  it('probes webhook protocol with POST JSON payload', async () => {
+    let seenMethod = '';
+    let seenBody = '';
+    const fakeFetch: typeof fetch = async (_input, init) => {
+      seenMethod = init?.method ?? '';
+      seenBody = String(init?.body ?? '');
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    };
+
+    const res = await probeExternalUpstream(
+      {
+        upstreamEndpointUrl: 'http://localhost:18003/hook',
+        upstreamProtocol: 'webhook',
+      },
+      { fetchImpl: fakeFetch }
+    );
+
+    assert.equal(res.ok, true);
+    assert.equal(res.protocol, 'webhook');
+    assert.equal(seenMethod, 'POST');
+    assert.ok(seenBody.includes('"ping":true'));
+  });
+
+  it('rejects non-http(s) URLs without making a network call', async () => {
+    let called = false;
+    const fakeFetch: typeof fetch = async () => {
+      called = true;
+      return new Response('', { status: 200 });
+    };
+
+    const res = await probeExternalUpstream(
+      {
+        upstreamEndpointUrl: 'ftp://example.com/v1',
+        upstreamProtocol: 'openai_compatible',
+      },
+      { fetchImpl: fakeFetch }
+    );
+
+    assert.equal(res.ok, false);
+    assert.equal(called, false);
+    assert.ok(res.message.includes('http:// or https://'));
+  });
+
+  it('redacts echoed upstreamAuthToken from error messages', async () => {
+    const secret = 'sk-ultra-secret-echo-99999';
+    const fakeFetch: typeof fetch = async () =>
+      new Response(`Unauthorized key received: ${secret}`, { status: 401 });
+
+    const res = await probeExternalUpstream(
+      {
+        upstreamEndpointUrl: makeLocalTestEndpoint(18004),
+        upstreamProtocol: 'openai_compatible',
+        upstreamAuthToken: secret,
+      },
+      { fetchImpl: fakeFetch }
+    );
+
+    assert.equal(res.ok, false);
+    assert.equal(res.status, 401);
+    assert.equal(res.message.includes(secret), false);
+    assert.ok(res.message.includes('[REDACTED]'));
   });
 });

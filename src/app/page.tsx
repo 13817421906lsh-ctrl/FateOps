@@ -166,6 +166,14 @@ export default function FateOpsConsolePage() {
     }
   }, []);
 
+  // Keep browser tab title aligned with active UI locale
+  useEffect(() => {
+    document.title =
+      locale === 'zh'
+        ? 'FateOps — 中英双语 AI 员工路由市场'
+        : 'FateOps — AI Employee Routing Marketplace';
+  }, [locale]);
+
   const handleToggleLocale = useCallback(() => {
     setLocale((prev) => {
       const next: Locale = prev === 'zh' ? 'en' : 'zh';

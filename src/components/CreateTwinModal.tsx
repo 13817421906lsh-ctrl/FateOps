@@ -1,6 +1,6 @@
 'use client';
 
-import { FileText, Link2, Package, ShieldCheck, Sparkles, Upload, X } from 'lucide-react';
+import { Activity, CheckCircle2, FileText, Link2, Loader2, Package, ShieldCheck, Sparkles, Upload, X, XCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
   AGE_STAGES,
@@ -110,12 +110,21 @@ export function CreateTwinModal({
   const [loadingCreatorCore, setLoadingCreatorCore] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [probing, setProbing] = useState(false);
+  const [probeResult, setProbeResult] = useState<{
+    ok: boolean;
+    status?: number;
+    latencyMs: number;
+    message: string;
+  } | null>(null);
 
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
 
     setError(null);
+    setProbeResult(null);
+    setProbing(false);
     setDistilledSkillMd('');
     setUploadedFileName('');
 
@@ -244,6 +253,49 @@ export function CreateTwinModal({
     }
   };
 
+  const handleProbeUpstream = async () => {
+    setProbing(true);
+    setProbeResult(null);
+    try {
+      const res = await fetch('/api/twins/probe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          twinId: editingTwin?.id,
+          upstreamProtocol,
+          upstreamEndpointUrl: upstreamEndpointUrl.trim() || undefined,
+          upstreamModel: upstreamModel.trim() || undefined,
+          upstreamAuthHeaderName: upstreamAuthHeaderName.trim() || undefined,
+          upstreamAuthToken: upstreamAuthToken.trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setProbeResult({
+          ok: false,
+          status: res.status,
+          latencyMs: 0,
+          message: String(data.error || data.message || 'Probe failed'),
+        });
+        return;
+      }
+      setProbeResult({
+        ok: Boolean(data.ok),
+        status: typeof data.status === 'number' ? data.status : undefined,
+        latencyMs: typeof data.latencyMs === 'number' ? data.latencyMs : 0,
+        message: String(data.message || ''),
+      });
+    } catch (err) {
+      setProbeResult({
+        ok: false,
+        latencyMs: 0,
+        message: err instanceof Error ? err.message : 'Probe request failed',
+      });
+    } finally {
+      setProbing(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
@@ -300,17 +352,18 @@ export function CreateTwinModal({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || '保存失败');
+      if (!res.ok) throw new Error(data.error || (locale === 'zh' ? '保存失败' : 'Failed to save twin'));
       onSaved(data.twin as PublicAgentTwinSummary);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : '保存失败');
+      setError(err instanceof Error ? err.message : (locale === 'zh' ? '保存失败' : 'Failed to save twin'));
     } finally {
       setSaving(false);
     }
   };
 
-  const instructionsRequired = channelMode === 'in_app';
+  const instructionsRequired =
+    channelMode === 'in_app' && editingTwin?.sourceKind !== 'distilled_bundle';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
@@ -440,6 +493,40 @@ export function CreateTwinModal({
                     className="w-full rounded-lg bg-[#090D14] border border-slate-700 px-3 py-1.5 text-xs font-mono text-slate-100"
                   />
                 </div>
+              </div>
+              <div className="pt-1 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleProbeUpstream}
+                  disabled={probing || (!upstreamEndpointUrl.trim() && !editingTwin?.id)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-500/20 hover:bg-violet-500/30 border border-violet-400/50 text-xs font-medium text-violet-100 disabled:opacity-50"
+                >
+                  {probing ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Activity className="w-3.5 h-3.5" />
+                  )}
+                  {probing ? t.testingConnection : t.testConnectionBtn}
+                </button>
+                {probeResult && (
+                  <div
+                    className={`flex-1 min-w-[200px] inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[11px] font-mono ${
+                      probeResult.ok
+                        ? 'border-emerald-500/40 bg-emerald-950/30 text-emerald-200'
+                        : 'border-rose-500/40 bg-rose-950/30 text-rose-200'
+                    }`}
+                  >
+                    {probeResult.ok ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    ) : (
+                      <XCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                    )}
+                    <span className="truncate" title={probeResult.message}>
+                      {probeResult.status ? `HTTP ${probeResult.status} · ` : ''}
+                      {probeResult.latencyMs}ms · {probeResult.message}
+                    </span>
+                  </div>
+                )}
               </div>
             </section>
           )}
@@ -658,7 +745,7 @@ export function CreateTwinModal({
 
             <div>
               <label className="block text-xs text-slate-300 mb-1">
-                {t.fieldInstructions}
+                {instructionsRequired ? t.fieldInstructions : t.fieldInstructions.replace(/\s*\*$/, '')}
                 {loadingCreatorCore ? (locale === 'zh' ? '（加载受保护内核中…）' : ' (Loading core...)') : ''}
               </label>
               <textarea

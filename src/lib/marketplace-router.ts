@@ -25,6 +25,7 @@ import type {
   AgentRunResult,
   AgentTwinProfile,
   Locale,
+  TwinUpstreamProtocol,
 } from './types';
 
 export type TwinExecutorFn = (
@@ -413,4 +414,172 @@ export async function routeOpenAiChatCompletion(
       },
     },
   };
+}
+
+export interface UpstreamProbeInput {
+  upstreamEndpointUrl: string;
+  upstreamProtocol: TwinUpstreamProtocol;
+  upstreamModel?: string;
+  upstreamAuthHeaderName?: string;
+  upstreamAuthToken?: string;
+}
+
+export interface UpstreamProbeResult {
+  ok: boolean;
+  status?: number;
+  latencyMs: number;
+  protocol: TwinUpstreamProtocol;
+  message: string;
+}
+
+function redactUpstreamToken(text: string, token?: string): string {
+  const cleanToken = token?.trim();
+  if (!cleanToken || cleanToken.length < 4) return text;
+  return text.split(cleanToken).join('[REDACTED]');
+}
+
+function buildProbeAuthHeaders(
+  headerName?: string,
+  token?: string
+): Record<string, string> {
+  const cleanToken = token?.trim();
+  if (!cleanToken) return {};
+  const name = headerName?.trim() || 'Authorization';
+  const value =
+    name.toLowerCase() === 'authorization' && !/^(Bearer|Basic)\s+/i.test(cleanToken)
+      ? `Bearer ${cleanToken}`
+      : cleanToken;
+  return { [name]: value };
+}
+
+export async function probeExternalUpstream(
+  input: UpstreamProbeInput,
+  options: { fetchImpl?: typeof fetch; timeoutMs?: number } = {}
+): Promise<UpstreamProbeResult> {
+  const protocol: TwinUpstreamProtocol =
+    input.upstreamProtocol === 'webhook' ? 'webhook' : 'openai_compatible';
+  const rawUrl = (input.upstreamEndpointUrl ?? '').trim();
+
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(rawUrl);
+  } catch {
+    return {
+      ok: false,
+      latencyMs: 0,
+      protocol,
+      message: 'Invalid upstream URL (must start with http:// or https://).',
+    };
+  }
+
+  if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+    return {
+      ok: false,
+      latencyMs: 0,
+      protocol,
+      message: 'Invalid upstream URL (must start with http:// or https://).',
+    };
+  }
+
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const timeoutMs = options.timeoutMs ?? 8000;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const startedAt = Date.now();
+  const baseUrl = rawUrl.replace(/\/+$/, '');
+  const authHeaders = buildProbeAuthHeaders(
+    input.upstreamAuthHeaderName,
+    input.upstreamAuthToken
+  );
+
+  try {
+    let response: Response;
+    if (protocol === 'webhook') {
+      response = await fetchImpl(rawUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...authHeaders,
+        },
+        body: JSON.stringify({
+          ping: true,
+          source: 'fateops_probe',
+          prompt: 'ping',
+        }),
+        signal: controller.signal,
+      });
+    } else {
+      response = await fetchImpl(`${baseUrl}/models`, {
+        method: 'GET',
+        headers: {
+          ...authHeaders,
+        },
+        signal: controller.signal,
+      });
+
+      if (response.status === 404 || response.status === 405) {
+        response = await fetchImpl(`${baseUrl}/chat/completions`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...authHeaders,
+          },
+          body: JSON.stringify({
+            model: input.upstreamModel?.trim() || 'gpt-4o-mini',
+            messages: [{ role: 'user', content: 'ping' }],
+            max_tokens: 1,
+          }),
+          signal: controller.signal,
+        });
+      }
+    }
+
+    const latencyMs = Date.now() - startedAt;
+    if (response.ok) {
+      return {
+        ok: true,
+        status: response.status,
+        latencyMs,
+        protocol,
+        message: `Connected (${protocol}, HTTP ${response.status}).`,
+      };
+    }
+
+    let detail = '';
+    try {
+      const bodyText = await response.text();
+      const compact = bodyText.replace(/\s+/g, ' ').trim();
+      if (compact) {
+        detail = redactUpstreamToken(compact, input.upstreamAuthToken).slice(0, 160);
+      }
+    } catch {
+      // Ignore response body read failures
+    }
+
+    return {
+      ok: false,
+      status: response.status,
+      latencyMs,
+      protocol,
+      message: detail
+        ? `HTTP ${response.status}: ${detail}`
+        : `Upstream returned HTTP ${response.status}.`,
+    };
+  } catch (err) {
+    const latencyMs = Date.now() - startedAt;
+    const isAbort = err instanceof Error && err.name === 'AbortError';
+    const rawMsg = isAbort
+      ? `Request timed out after ${timeoutMs}ms.`
+      : err instanceof Error
+        ? err.message
+        : 'Upstream connection failed.';
+    return {
+      ok: false,
+      latencyMs,
+      protocol,
+      message: redactUpstreamToken(rawMsg, input.upstreamAuthToken).slice(0, 160),
+    };
+  } finally {
+    clearTimeout(timer);
+  }
 }

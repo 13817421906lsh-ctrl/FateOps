@@ -1,10 +1,10 @@
-# FateOps Feature Map (v1.0.2)
+# FateOps Feature Map (v1.0.3)
 
 This map documents FateOps's core user-facing workflows across the **Talent Hub (Bilingual AI Employee Routing Marketplace)** and the **Advanced Lab**, along with exact module paths, API endpoints, and runtime verification evidence.
 
 ---
 
-## Part A: Talent Hub — Bilingual AI Employee Routing Marketplace (v1.0.0–v1.0.2)
+## Part A: Talent Hub — Bilingual AI Employee Routing Marketplace (v1.0.0–v1.0.3)
 
 ### 1. Bilingual Talent Directory & Multi-Filter Screening
 - **UI Entry**: Default **Talent Hub (人才库)** view (`src/components/TalentDirectory.tsx`) + top-bar **中文 / EN** language switch (`src/lib/i18n.ts`).
@@ -23,14 +23,18 @@ This map documents FateOps's core user-facing workflows across the **Talent Hub 
 - **UI Entry**: Talent Hub **Create / List Twin (创建/上架分身)** button → `src/components/CreateTwinModal.tsx`.
   - Tab 1: **In-App Creation** (role prompt, `L1–L5`, specialties, dynamic persona).
   - Tab 2: **Import Distilled Bundle / `SKILL.md`** (bind protected blueprint/skill without leaking raw prompt text publicly).
-  - Tab 3: **Connect External Agent / 接入外部 Agent** (`sourceKind: 'external_endpoint'`, configuring `upstreamEndpointUrl`, `upstreamProtocol: 'openai_compatible' | 'webhook'`, `upstreamModel`, `upstreamAuthHeaderName`, `upstreamAuthToken`).
+  - Tab 3: **Connect External Agent / 接入外部 Agent** (`sourceKind: 'external_endpoint'`, configuring `upstreamEndpointUrl`, `upstreamProtocol: 'openai_compatible' | 'webhook'`, `upstreamModel`, `upstreamAuthHeaderName`, `upstreamAuthToken`), with a server-side **Test Connection / 测试连通性** button.
+- **API Endpoints**:
+  - `POST /api/twins/probe` — Server-side upstream probe (`probeExternalUpstream` in `src/lib/marketplace-router.ts`): validates `http(s)://`, enforces `8s` timeout, probes `GET /models` with automatic `404/405` fallback to `POST /chat/completions` for `openai_compatible` (or `POST` ping for `webhook`), fills missing fields from protected core when `twinId` is supplied, and redacts any echoed token to `[REDACTED]`.
 - **Verification Evidence**:
   - `upsertAgentTwin` validates `http(s)://` upstream URLs for `external_endpoint` twins and stores upstream credentials solely in `roster/twins/*/`.
   - `toPublicTwinSummary` strips all 5 upstream fields and exposes only boolean `hasExternalUpstream`.
+  - Probe responses never return raw URLs or tokens; verified by `probeExternalUpstream` unit tests in `tests/marketplace-routing-gateway.test.ts`.
 
 ### 3. 1-on-1 Web Hire, Employer Reviews & Protected IP Guard
-- **UI Entry**: Click any twin card → `src/components/TwinHirePanel.tsx` (1-on-1 dispatch + employer review submission).
+- **UI Entry**: Click any twin card → `src/components/TwinHirePanel.tsx` (1-on-1 dispatch with lightweight Markdown rendering via `src/components/SimpleMarkdown.tsx` + employer review submission).
 - **Core Modules**:
+  - `src/components/SimpleMarkdown.tsx` — Zero-dependency pure-React Markdown renderer (no `dangerouslySetInnerHTML`) supporting headings, blockquotes, lists, fenced code blocks, bold, and inline code.
   - `src/lib/hire-gateway.ts` — Pluggable lease checker (`checkTwinLease`), anti-extraction system prompt wrapper (`wrapWithAntiExtractionGuard`), and verbatim core leak detector (`containsExtractionLeak`).
   - `src/lib/marketplace-router.ts` — Shared `executeTwinViaCoreOrUpstream` routing to external upstream (`openai_compatible` / `webhook`), local provider, or local preview while enforcing IP guards and upstream URL/token leak blocking.
 - **API Endpoints**:
@@ -40,7 +44,7 @@ This map documents FateOps's core user-facing workflows across the **Talent Hub 
   - Prompt-extraction attempts are wrapped with `[FATEOPS_IP_GUARD_V1]` and blocked if core instructions or upstream secrets appear in output.
 
 ### 4. Demand-Side Lease API Keys & OpenAI-Compatible Routing Proxy
-- **UI Entry**: `src/components/TwinHirePanel.tsx` → **Deploy to My Agent / 接入我的 Agent** tab (1-click issue/revoke `fo_lease_xxx`, copyable Base URL, `fateops/<twinId>` model, API Key, and `curl` snippet).
+- **UI Entry**: `src/components/TwinHirePanel.tsx` → **Deploy to My Agent / 接入我的 Agent** section (1-click issue/revoke `fo_lease_xxx`, copyable Base URL, `fateops/<twinId>` model, API Key, quota progress bars `usedCalls / maxCalls` with remaining count & color thresholds, and 5-tab quick integration snippets: **`curl` | `Cursor` | `Claude Code` | `Dify` | `n8n`**).
 - **Core Modules**:
   - `src/lib/lease-keys.ts` — Atomic SHA-256 hashed key store in gitignored `roster/twins/.leases.local.json` (`issueTwinLeaseKey`, `listTwinLeaseKeys`, `revokeTwinLeaseKey`, `findLeaseRecordByBearer`, `recordLeaseKeyUsage`, `maskLeaseKey`).
   - `src/lib/marketplace-router.ts` — `routeOpenAiChatCompletion` validating `Authorization: Bearer fo_lease_xxx`, `model: "fateops/<twinId>"`, and `checkTwinLease` (`403` on revoked, expired, or over-quota keys) and returning standard OpenAI `chat.completion` JSON.
