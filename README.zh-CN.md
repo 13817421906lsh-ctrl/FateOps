@@ -1,5 +1,8 @@
 # 🔮 FateOps
 
+
+🚀 **在线试玩 Live Demo: [https://fate-ops.vercel.app](https://fate-ops.vercel.app)** — 点开即玩，无需本地安装。
+
 [English](README.md) | [简体中文](README.zh-CN.md)
 
 **中英双语 AI 员工路由市场 — 面向 AI Agent 数字分身的 OpenRouter + Upwork**
