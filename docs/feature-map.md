@@ -1,39 +1,92 @@
-# FateOps Feature Map (User Perspective · v0.4.x)
+# FateOps Feature Map (v1.0.2)
 
-This map documents the 5 core user-facing workflows, their exact UI entry points, and the concrete runtime evidence required to verify each workflow.
+This map documents FateOps's core user-facing workflows across the **Talent Hub (Bilingual AI Employee Routing Marketplace)** and the **Advanced Lab**, along with exact module paths, API endpoints, and runtime verification evidence.
 
 ---
 
-## 1. Same-Task Race + Blind Judging
-- **UI Entry**: Left sidebar `新建任务` → choose **Same-Task Race (Race)** → `盲盒招募` → `App-Bridge` or `BYOK` run → Right panel `客观裁判盲审` → `采纳升星` / `裁员交接`.
+## Part A: Talent Hub — Bilingual AI Employee Routing Marketplace (v1.0.0–v1.0.2)
+
+### 1. Bilingual Talent Directory & Multi-Filter Screening
+- **UI Entry**: Default **Talent Hub (人才库)** view (`src/components/TalentDirectory.tsx`) + top-bar **中文 / EN** language switch (`src/lib/i18n.ts`).
+- **Core Modules**:
+  - `src/lib/i18n.ts` — Zero-dependency bilingual dictionary (`zh` / `en`) and `t()` helper.
+  - `src/lib/agent-twins.ts` — Twin CRUD, birthday → zodiac/age derivation, `ageStage` / `currentMbti` / `personaEvolutionLog`, multi-filter screening, and employer-only Gold Employee promotion (`>= 3` employer reviews & avg `>= 4.5`).
+  - `src/lib/demo-twins.ts` — Built-in zero-config demo digital twins (including `demo_mep_principal`).
+- **API Endpoints**:
+  - `GET /api/twins` — Returns stripped `PublicAgentTwinSummary[]` (supports industry, profession, capability level, MBTI, zodiac, age range, Gold-only, and keyword filters).
+  - `POST /api/twins` — Creates/updates a twin in protected local storage (`roster/twins/*/`).
+- **Verification Evidence**:
+  - Public responses never expose `systemInstructions`, `providerId`, `bundleId`, exact masked `birthday`, or external upstream credentials.
+  - Creator self-reviews are isolated from employer reviews and never trigger Gold promotion.
+
+### 2. Three-Channel Supply Creation (In-App · Distilled Bundle / `SKILL.md` · External Agent)
+- **UI Entry**: Talent Hub **Create / List Twin (创建/上架分身)** button → `src/components/CreateTwinModal.tsx`.
+  - Tab 1: **In-App Creation** (role prompt, `L1–L5`, specialties, dynamic persona).
+  - Tab 2: **Import Distilled Bundle / `SKILL.md`** (bind protected blueprint/skill without leaking raw prompt text publicly).
+  - Tab 3: **Connect External Agent / 接入外部 Agent** (`sourceKind: 'external_endpoint'`, configuring `upstreamEndpointUrl`, `upstreamProtocol: 'openai_compatible' | 'webhook'`, `upstreamModel`, `upstreamAuthHeaderName`, `upstreamAuthToken`).
+- **Verification Evidence**:
+  - `upsertAgentTwin` validates `http(s)://` upstream URLs for `external_endpoint` twins and stores upstream credentials solely in `roster/twins/*/`.
+  - `toPublicTwinSummary` strips all 5 upstream fields and exposes only boolean `hasExternalUpstream`.
+
+### 3. 1-on-1 Web Hire, Employer Reviews & Protected IP Guard
+- **UI Entry**: Click any twin card → `src/components/TwinHirePanel.tsx` (1-on-1 dispatch + employer review submission).
+- **Core Modules**:
+  - `src/lib/hire-gateway.ts` — Pluggable lease checker (`checkTwinLease`), anti-extraction system prompt wrapper (`wrapWithAntiExtractionGuard`), and verbatim core leak detector (`containsExtractionLeak`).
+  - `src/lib/marketplace-router.ts` — Shared `executeTwinViaCoreOrUpstream` routing to external upstream (`openai_compatible` / `webhook`), local provider, or local preview while enforcing IP guards and upstream URL/token leak blocking.
+- **API Endpoints**:
+  - `POST /api/twins/[id]/hire` — Executes a 1-on-1 hire task via `executeTwinViaCoreOrUpstream`.
+  - `POST /api/twins/[id]/review` — Records `employer` or `creator_self` reviews and recalculates Gold status.
+- **Verification Evidence**:
+  - Prompt-extraction attempts are wrapped with `[FATEOPS_IP_GUARD_V1]` and blocked if core instructions or upstream secrets appear in output.
+
+### 4. Demand-Side Lease API Keys & OpenAI-Compatible Routing Proxy
+- **UI Entry**: `src/components/TwinHirePanel.tsx` → **Deploy to My Agent / 接入我的 Agent** tab (1-click issue/revoke `fo_lease_xxx`, copyable Base URL, `fateops/<twinId>` model, API Key, and `curl` snippet).
+- **Core Modules**:
+  - `src/lib/lease-keys.ts` — Atomic SHA-256 hashed key store in gitignored `roster/twins/.leases.local.json` (`issueTwinLeaseKey`, `listTwinLeaseKeys`, `revokeTwinLeaseKey`, `findLeaseRecordByBearer`, `recordLeaseKeyUsage`, `maskLeaseKey`).
+  - `src/lib/marketplace-router.ts` — `routeOpenAiChatCompletion` validating `Authorization: Bearer fo_lease_xxx`, `model: "fateops/<twinId>"`, and `checkTwinLease` (`403` on revoked, expired, or over-quota keys) and returning standard OpenAI `chat.completion` JSON.
+- **API Endpoints**:
+  - `GET / POST / DELETE /api/twins/[id]/leases` — List masked leases, issue a new `fo_lease_xxx` key (plaintext returned once), or revoke an existing lease.
+  - `POST /api/v1/chat/completions` — OpenAI-compatible routing proxy for Cursor, Claude Code, Dify, n8n, or any OpenAI SDK.
+- **Verification Evidence**:
+  - `roster/twins/.leases.local.json` is listed in `.gitignore` and enforced as forbidden by `scripts/gate-check.mjs`.
+  - Verified by `tests/marketplace-routing-gateway.test.ts` and `tests/hire-gateway.test.ts`.
+
+---
+
+## Part B: Advanced Lab — Multi-Agent Orchestration & Benchmarking (v0.2–v0.4.5)
+
+Accessible via the top-bar **Lab / 高级实验室** toggle (background task polling in `src/app/page.tsx` runs only when `viewMode === 'lab'` with an active task).
+
+### 5. Same-Task Race + Mechanical Gate + Blind Judging
+- **UI Entry**: Left sidebar `新建任务` → **Same-Task Race (Race)** → `盲盒招募` → `App-Bridge` or `BYOM` run → Right panel `客观裁判盲审` → `采纳升星` / `裁员交接`.
 - **Optional Harness Gate**: Set `gateCommand` (e.g. `npm test`) or structured 3-field dispatch (`Goal` / `Done Criteria` / `Regression Guard`) in `NewTaskModal`; mechanical gate runs before LLM judging.
 - **Verification Evidence**:
   - `workspaces/<taskId>/agents/slot_*.md` landed on disk.
   - `workspaces/<taskId>/referee_report.json` contains `evaluations`, `recommendedAction` (`synthesize_directly` or `fire_and_retry`), and optional `gateResult`.
   - On firing, `handoffs/fired_*.md` preserves verified `preservedClaims`.
 
-## 2. Native Skill Directory Mounting (`roster/skills/`)
+### 6. Native Skill Directory Mounting (`roster/skills/`)
 - **UI Entry**: Left sidebar bottom `Skill 员工 N` scan button → `NewTaskModal` checkbox list to bind `roster/skills/<folder>` + toggle `匿名盲跑模式（Blind Mode）`.
 - **Verification Evidence**:
   - `GET /api/roster/skills` returns scanned skills with stable `anonymousAlias` (`Skill-A`, `Skill-B`, ...).
   - Full `SKILL.md` is mounted intact; only `references/` are truncated to budget.
   - With Blind Mode enabled, real skill/author names are masked to `anonymousAlias` before reaching the referee.
 
-## 3. Agents Drawer (API Model / Local CLI / Webhook + Probe)
+### 7. Agents Drawer (API Model / Local CLI / Webhook + Probe)
 - **UI Entry**: Top bar `⚙️ Agents` button → `AgentsDrawer` → add/edit `openai_compatible`, `local_cli`, or `webhook` providers → click `Probe` to test connectivity.
 - **Verification Evidence**:
   - Saved privately in gitignored `config/providers.local.json` with masked secrets in `GET /api/providers`.
   - `local_cli` passes prompts via `stdin` or temporary `{{prompt_file}}` with `shell: false`.
   - `webhook` sends optional `Authorization` + `X-FateOps-Signature: sha256=<hex>` HMAC header.
 
-## 4. Coordinator DAG (`orchestrate`) + `git worktree` Sandbox
-- **UI Entry**: `NewTaskModal` → choose **Coordinator DAG (Orca)** → center workbench switches to `OrchestrationBoard` → `生成 DAG 计划` → `Tick` / per-node `Run` / `Approve` / `Revise` / `Fire` / `Synthesize Final`.
+### 8. Coordinator DAG (`orchestrate`) + `git worktree` Sandbox
+- **UI Entry**: `NewTaskModal` → **Coordinator DAG (Orca)** → center workbench switches to `OrchestrationBoard` → `生成 DAG 计划` → `Tick` / per-node `Run` / `Approve` / `Revise` / `Fire` / `Synthesize Final`.
 - **Verification Evidence**:
   - `workspaces/<taskId>/plan.json` passes Kahn acyclic validation (`1..12` nodes) and serializes writes via `withPlanLock`.
   - Direct upstream injection uses full output when `<= 12,000` chars and falls back to `summary.md` (`<= 1,500` chars) otherwise.
   - `POST /api/tasks/[id]/worktree` creates isolated `.worktrees/<taskId>/<slotId>` with scoped `-c safe.directory=<path>`, exports `.patch`, runs `git apply --check`, and cleans up without dirtying the main repo.
 
-## 5. Portable Agent Bundles + Public Benchmark Arena (`ArenaModal`)
+### 9. Portable Agent Bundles + Public Benchmark Arena (`ArenaModal`)
 - **UI Entry**: Left sidebar `Arena` button → `ArenaModal` (tabs: `基准用例` / `本地榜单` / `园丁复盘`) → click `以此用例发起盲测` (auto-enables Blind Mode).
 - **Bundle API**: `GET / POST /api/bundles` (`validate`, `import`, `assemble`, `purge_memory`).
 - **Verification Evidence**:

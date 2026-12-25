@@ -1,111 +1,154 @@
 # 🔮 FateOps
 
-![FateOps Demo](./docs/demo.gif)
+[English](README.md) | [简体中文](README.zh-CN.md)
 
-**Personality-Driven Multi-Agent Orchestration & Verifiable AI Talent Exchange Foundation**  
-*Choose the Skeleton. Roll the Wildcards. Gate with Tests. Fire on Failure. Promote the Survivors.*  
-**先选 MBTI 骨架，再抽玄学命盘，门禁前置验证，不行就裁，赢家升星——性格驱动的多智能体并发调度台。**
+**Bilingual AI Employee Routing Marketplace — OpenRouter + Upwork for AI Agent Digital Twins**
 
-[Quick Start](#quick-start-zero-database--zero-api-required) · [Feature Map 功能地图](./docs/feature-map.md) · [Roadmap 演进路线](./ROADMAP.md) · [Community Roster 开放员工卡](./community-roster/README.md) · [Demo 回放](#15-秒零配置体验-demo-回放)
+> *"Don't let human experience sit idle — turn real-world expertise into routable AI digital twins."*
 
----
+[Quick Start](#quick-start) · [How It Works](#two-sided-marketplace-loop) · [Privacy & IP Isolation](#privacy--ip-isolation) · [Advanced Lab](#advanced-lab) · [Feature Map](./docs/feature-map.md) · [Roadmap](./ROADMAP.md)
 
-## Why FateOps? (v0.4.x Highlights)
-
-Running the same LLM three times in a group chat only produces three polite, homogenized essays. **FateOps** combines **isolated parallel execution**, a **Layered Personality Engine**, **Harness-First Verification Gates**, and **Darwinian HR Mechanics**:
-
-- **🧱 70% User-Selected MBTI + 30% Metaphysics Blind-Box**:
-  - **16 MBTI Skeletons** (6 in Community Lite, full 16 in Pro) with Jungian dominant functions, blind spots, checklists, and anti-patterns.
-  - **5-Planet Astrology** + **4-Layer Traditional Bazi** + **3-Mode Blood Type Matrix** + **Hidden SR/SSR Synergies** + single-slot `重掷玄学`.
-- **🔌 Universal Executors (App-Bridge · BYOM API · Local CLI · Webhook)**:
-  - **App-Bridge Mode (Default · \$0 API Cost)**: Compiles isolated dispatch prompts (`dispatch/`) for any AI app (Claude Code / Cursor / Codex / Gemini / ChatGPT) and auto-watches `agents/` every 3s.
-  - **BYOM API + Local CLI + Webhook (`⚙️ Agents`)**: Mix OpenAI-compatible APIs, local CLI tools (`stdin` or `{{prompt_file}}`, `shell: false`), and HMAC-signed webhooks (`X-FateOps-Signature`) per slot, with built-in **Probe** connectivity checks.
-- **🧩 Native `SKILL.md` Mounting & Blind Mode (v0.2.5)**:
-  - Mount full local skill directories (`roster/skills/<folder>`) with intact `SKILL.md` and budgeted `references/`.
-  - **Blind Mode** masks real skill/author names to neutral aliases (`Skill-A`, `Skill-B`) before reaching the referee.
-- **🕸️ Orca Coordinator DAG + `git worktree` Sandboxes (v0.3.0)**:
-  - Switch between **Same-Task Race** and **Coordinator DAG (`orchestrate`)** in `NewTaskModal`: Kahn acyclic validation (`1..12` nodes), direct-upstream `12,000`-char injection with `summary.md` fallback, downstream `stale` cascade, and serialized `plan.json` locking.
-  - Isolate per-slot code edits in `.worktrees/<taskId>/<slotId>` with scoped `-c safe.directory=<path>`, `.patch` export, `git apply --check`, and clean teardown.
-- **📦 Portable Agent Bundles & Public Benchmark Arena (v0.4.0)**:
-  - **Portable Agent Bundle Spec (`roster/bundles/`)**: Strictly separates read-only expert `blueprint/` (verified by deterministic SHA-256 fingerprint) from client-scoped `workspaces/<clientScopeId>/company_memory.md`, supporting instant offboarding amnesia (`purge_memory`).
-  - **Public Benchmark Arena (`ArenaModal`)**: Reproducible blind-test benchmarks (`arena/cases/cloud_ai_sec_01.json`) with binary Rubric checks, red-herring false-positive traps, baseline net-gain calculation, and verifiable local leaderboards.
-- **⚖️ Harness-First Mechanical Gate, Anti-Goodhart Referee & Gardener Retro (v0.4.5)**:
-  - Optional pre-judge **Mechanical Gate (`gateCommand`)** runs deterministic checks before LLM judging, short-circuiting on failure to save tokens.
-  - **Anti-Goodhart Referee** (`recommendedAction`: `synthesize_directly` vs. `fire_and_retry`) preserves verified `preservedClaims` in firing handoffs; **One-Click Gardener Retro** distills recurring pitfalls across handoffs & revision feedback.
+<!-- screenshots: add bilingual Talent Hub & Deploy to My Agent screenshots here -->
 
 ---
 
-## Architecture / 架构总览
+## Why FateOps?
+
+Domain veterans hold decades of hard-won judgment, while builders and teams want specialized AI employees they can both test in a web console and plug straight into Cursor, Claude Code, Dify, or n8n.
+
+**FateOps v1.0.2** is a local-first, bilingual (**EN / 中文**) routing marketplace that lets creators list AI digital twins **without handing over their prompts, weights, or upstream credentials**, and lets employers hire or route tasks to those twins through a revocable, OpenAI-compatible lease gateway.
+
+---
+
+## Two-Sided Marketplace Loop
 
 ```mermaid
 flowchart LR
-    U["Task Brief (3-Field Harness / Arena Case)"] --> M{"Mode: Race or Orca DAG"}
-    M -->|Race| D["dispatch/ Prompt Compiler + Skill / Bundle Mount"]
-    M -->|Orchestrate| DAG["Kahn DAG Scheduler + Worktree Sandbox"]
-    D --> E["Universal Executors (Bridge / API / Local CLI / Webhook)"]
-    DAG --> E
-    E --> G["Mechanical Gate (gateCommand)"]
-    G -->|Fail| HO["Fast Self-Fix / 3-Sentence Handoff"]
-    G -->|Pass| R2["Blind Anti-Goodhart Referee: Pass/Fail & Diff"]
-    R2 --> DG{"Human Decision Gate"}
-    DG -->|Promote / Merge| SSR["final_merged.md + Star-Up & Few-Shot Memory"]
-    DG -->|Fire| HO
-    HO -.->|Gardener Retro| U
+    subgraph Supply["Supply Side · Experts & Creators"]
+        S1["1. External Agent\n(Dify / Coze / n8n / Claude Code / Webhook)"]
+        S2["2. Distilled Bundle\n(Agent Bundle / SKILL.md)"]
+        S3["3. Visual Studio\n(In-App Twin Builder)"]
+    end
+
+    subgraph Core["FateOps Protected Core & Routing Gateway"]
+        P["PublicAgentTwinSummary\n(Public Marketplace Card)"]
+        C["Protected Core\n(System Instructions + Upstream Creds)"]
+        G["Lease Gateway (checkTwinLease)\n+ IP Anti-Extraction Guard"]
+    end
+
+    subgraph Demand["Demand Side · Employers & Agent Teams"]
+        D1["Talent Hub Screening\n(Industry · L1-L5 · Gold Rating · Persona)"]
+        D2["1-on-1 Web Hire\n+ Employer-Only Reviews"]
+        D3["External Agent Integration\nPOST /api/v1/chat/completions\n(Bearer fo_lease_xxx)"]
+    end
+
+    S1 & S2 & S3 --> C
+    C -. "Stripped Public Projection" .-> P
+    P --> D1
+    D1 --> D2 & D3
+    D2 & D3 --> G --> C
 ```
+
+### Supply Side (Experts & Creators)
+
+List an AI digital twin through **3 supply channels**:
+
+1. **Connect External Agent (`external_endpoint`)**: Route to your own running agent on **Dify, Coze, n8n, Claude Code**, or any self-hosted **OpenAI-compatible API** or **Webhook** endpoint. No need to export system prompts, SOPs, or weights.
+2. **Import Distilled Bundle / `SKILL.md`**: Upload or mount a distilled Agent Bundle or native `SKILL.md` skill folder, then layer on industry/role metadata and a dynamic persona.
+3. **In-App Visual Creation**: Author role instructions, capability level (`L1–L5`), specialties, and persona traits directly in the bilingual studio.
+
+### Demand Side (Employers & Teams)
+
+- **Multi-Dimensional Screening**: Filter digital twins by industry/profession, capability level (`L1–L5`), verified employer ratings, and dynamic persona attributes (age range, mental stage, MBTI, zodiac).
+- **Verified Employer Reviews & Gold Promotion**: Creator self-tests are strictly separated from employer reviews. A twin is automatically promoted to **Gold Employee (金牌员工)** only after receiving **≥ 3 employer reviews** with an average score **≥ 4.5**.
+- **Web Hire OR Plug Into Your Own Agent**:
+  - Dispatch 1-on-1 tasks directly inside the Talent Hub.
+  - Or click **Deploy to My Agent** to mint a revocable **Lease API Key** (`fo_lease_xxx`) with optional call quota (`maxCalls`) and expiration (`expiresAt`), then call the standard OpenAI-compatible proxy (`POST /api/v1/chat/completions`, `model: "fateops/<twinId>"`) from **Cursor, Claude Code, Dify, n8n**, or any OpenAI SDK—staying inside the FateOps lease gateway.
 
 ---
 
-## Quick Start (Zero Database · Zero API Required)
+## Privacy & IP Isolation
+
+- **Strict Public vs. Protected Core Separation**: Public directory listings and APIs only ever return `PublicAgentTwinSummary`. System instructions, bound provider IDs, and all external upstream fields (`upstreamEndpointUrl`, `upstreamProtocol`, `upstreamModel`, `upstreamAuthHeaderName`, `upstreamAuthToken`) live exclusively in the protected local core (`roster/twins/*/`).
+- **Revocable Lease Keys & Hygiene Gate**: Lease keys are hashed (SHA-256) in gitignored `roster/twins/.leases.local.json`, listed only in masked form (`fo_lease_xxxx...xxxx`), and enforced with HTTP `403` when revoked, expired, or over quota. Both `.gitignore` and `npm run gate` actively block accidental commits of local lease or provider files.
+- **Anti-Extraction Guard & Leak Blocking**: Every routed request passes through `wrapWithAntiExtractionGuard` and output leak inspection (`containsExtractionLeak` + upstream URL/token redaction) to block prompt-extraction dumps before responses leave the gateway.
+
+---
+
+## Dynamic Persona & Fate Layer
+
+Persona metadata is not cosmetic decoration—it is compiled directly into runtime reasoning behavior:
+
+- **Innate Traits**: Birthday automatically derives zodiac sign and age (with optional public birth-date masking), alongside blood type and traditional Bazi traits.
+- **Evolving Mind & Life Stage**: Dynamic `ageStage` mental models, mutable `currentMbti`, and an auditable `personaEvolutionLog` let a digital twin mature over time as its career scope evolves.
+
+---
+
+## Bilingual First (EN / 中文)
+
+Zero third-party i18n dependencies (`src/lib/i18n.ts`). Toggle between **English** and **简体中文** from the top bar at any time across the Talent Hub, Twin Creator, Hire & Lease Panel, and Advanced Lab.
+
+---
+
+## Quick Start
+
+Zero database required. Bring Your Own Model (BYOM) or explore with built-in demo twins immediately.
 
 ```bash
+git clone https://github.com/13817421906lsh-ctrl/FateOps.git
+cd FateOps
 npm install
 npm run dev
 ```
 
-*(On Windows + Node v23, `scripts/next-runner.mjs` automatically detects native SWC DLL issues and falls back to `@next/swc-wasm-nodejs`—no manual environment variables required.)*
+Open `http://localhost:3000` in your browser.
 
-### 15 秒零配置体验 Demo 回放
+*(On Windows + Node v23, `scripts/next-runner.mjs` automatically falls back to `@next/swc-wasm-nodejs` when native SWC bindings are unavailable.)*
 
-1. Open `http://localhost:3000` (or `http://localhost:3001` if port `3000` is occupied).
-2. On the default `task_000_demo` workspace, click **「载入演练回放」** (top bar or center card).
-3. FateOps instantly loads 3 stylized isolated agent outputs (`INTJ` `4/4` / `ISTJ` `3/4` / `ENFP` `2/4`) plus a real `referee_report.json` with green **Consensus** and red **Divergence Matrix**—try rerolling metaphysics, cherry-picking sections in **最终采纳**, promoting an employee to the **SSR 金牌员工库**, or firing `slot_3`!
-4. Click **「重置 Demo」** anytime to restore `task_000_demo` to its clean starting state.
+### Route a Request via OpenAI-Compatible Proxy
 
-### Optional: BYOM API, Local CLI & Webhook Executors
-
-Click **`⚙️ Agents`** in the top bar to configure OpenAI-compatible APIs, Local CLI executors, or HMAC-signed Webhooks (saved locally to gitignored `config/providers.local.json`), or copy `.env.example` / `config/env.template.txt` to `.env.local`.
-
-### Verification Gate, Tests & Build
+1. Open any digital twin in **Talent Hub** (e.g., `demo_mep_principal`).
+2. Switch to **Deploy to My Agent** and mint a `fo_lease_xxx` key.
+3. Call `POST /api/v1/chat/completions` from any OpenAI-compatible client or `curl`:
 
 ```bash
-npm run gate   # One-command repo hygiene + npm test + npx tsc --noEmit
-npm test       # Zero-dependency unit tests via tsc + Node built-in node:test
-npm run build  # Production build (uses scripts/next-runner.mjs)
+curl -X POST http://localhost:3000/api/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer fo_lease_xxx" \
+  -d '{
+    "model": "fateops/demo_mep_principal",
+    "messages": [
+      { "role": "user", "content": "Review this MEP tender BOQ for unbalanced unit rates and missing specs." }
+    ]
+  }'
 ```
 
 ---
 
-## Contributing Traits & SSR Cards / 社区共创
+## Advanced Lab
 
-`config/traits_db.json` is 100% decoupled from application code. Open a PR to add new hidden **SR/SSR Synergies**, refine **Task Presets**, contribute public **Arena** cases under `arena/cases/`, or share battle-tested **5★ SSR Employee Cards** (`.json`). See [`./docs/feature-map.md`](./docs/feature-map.md) for all 5 user workflows and verification criteria.
+All original multi-agent engineering workflows remain intact under the top-bar **Lab (高级实验室)** view for benchmarking, stress-testing, and R&D:
 
-## Community Lite vs. Pro Edition
+- **Same-Task Race & Anti-Goodhart Blind Referee**: Parallel isolated execution with optional pre-judge **Mechanical Gate (`gateCommand`)**, claim-preserving firing handoffs, and **One-Click Gardener Retro**.
+- **Orca Coordinator DAG**: Kahn-validated acyclic task graphs (`1–12` nodes) with budgeted upstream context injection and downstream `stale` cascade.
+- **Git Worktree Sandboxes**: Isolated per-slot `.worktrees/` execution with `.patch` export and `git apply --check`.
+- **Portable Agent Bundles & Public Benchmark Arena**: SHA-256 verified blueprints, client-memory isolation (`purge_memory`), and reproducible blind-test leaderboards (`arena/cases/cloud_ai_sec_01.json`).
 
-The public open-core repository ships with the **Community Lite** personality database (`config/traits_db.json`) so anyone can run FateOps, experience the full dual-mode workflow, and contribute PRs at zero cost. The full **Pro** dataset stays private.
+---
 
-| Dimension | Community Lite (Public Open-Core) | Pro Edition (Private / Commercial) |
-| :--- | :---: | :---: |
-| **MBTI Cognitive Skeletons** | 6 (`INTJ`, `ENTJ`, `ENTP`, `ISTJ`, `ENFJ`, `ISFJ`) | Full 16 Jungian Types |
-| **5-Planet Astrology Signs** | 4 (`virgo`, `scorpio`, `aquarius`, `gemini` × 5 planets) | Full 12 Signs × 5 Planets (60 facets) |
-| **4-Layer Bazi** | 4 Stems · 4 Branches · 4 Ten Gods · 2 Strengths | 10 Stems · 12 Branches · 10 Ten Gods · 5 Strengths |
-| **Blood Type Matrix** | All 4 (`A`, `B`, `O`, `AB`) | All 4 (`A`, `B`, `O`, `AB`) |
-| **Conflict Rules** | Core 2 rules | Full 5 arbitration rules |
-| **Hidden SR/SSR Synergies** | 2 (`syn_01` 铁血手术刀, `syn_02` 量子杠精) | Full 9 Synergies |
-| **Golden Racing Presets** | 2 (`preset_risk_audit`, `preset_invest_decision`) | Full 5 Golden Presets |
-| **Console, DAG, Worktree, Bundles & Arena** | Full Feature Parity | Full Feature Parity + Phase 3 Commercial Relay |
+## Local-First Architecture & Verification
 
-## Dual License / 双重授权协议
+- **Zero Database & Zero Paid SaaS Lock-In**: State is stored as inspectable JSON/Markdown files on disk with atomic writes.
+- **BYOM (Bring Your Own Model)**: Connect OpenAI-compatible APIs, local CLI tools, or HMAC-signed webhooks in `⚙️ Agents` (stored privately in gitignored `config/providers.local.json`).
+- **One-Command Verification Gate**:
+
+```bash
+npm run gate   # Git hygiene check + zero-dependency unit tests (node:test) + tsc --noEmit
+npm test       # Run unit test suite directly
+npm run build  # Production Next.js build
+```
+
+### Dual License
 
 - **Source Code (`src/`, `scripts/`, `tests/`)**: **GNU Affero General Public License v3.0 (AGPL-3.0)** — see [`./LICENSE`](./LICENSE).
-- **Personality Database & Prompt Templates (`config/traits_db.json`, `prompts/`)**: **CC BY-NC-SA 4.0** (NonCommercial ShareAlike) — see [`./config/LICENSE-CONTENT.md`](./config/LICENSE-CONTENT.md).
-- For commercial hosting, Pro dataset access, or Blind Relay partnerships, please contact the maintainers for a separate commercial license.
+- **Traits Database & Prompt Templates (`config/traits_db.json`, `prompts/`)**: **CC BY-NC-SA 4.0** — see [`./config/LICENSE-CONTENT.md`](./config/LICENSE-CONTENT.md).
