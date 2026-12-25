@@ -171,6 +171,8 @@ export interface AgentSlot {
   skillId?: string;
   skillAlias?: string;
   skillDisplayName?: string;
+  twinId?: string;
+  twinName?: string;
 }
 
 export interface SkillEmployeeBundle {
@@ -676,6 +678,23 @@ export interface AgentTwinProfile {
   // User-Rating & Gold Promotion Layer
   reviews: AgentTwinReview[];
   stats: AgentTwinStats;
+
+  // v1.2.0 — Public Objective Arena Verification Badge
+  arenaVerification?: TwinArenaVerification | null;
+}
+
+export interface TwinArenaVerification {
+  caseId: string;
+  caseVersion: string;
+  caseTitle: string;
+  passedCount: number;
+  totalChecks: number;
+  falsePositiveCount: number;
+  passRate: number;
+  netGainVsBaseline: number;
+  resultHash: string;
+  adapterKind: string;
+  verifiedAt: string;
 }
 
 // v1.0.1 & v1.0.2 — Public Manifest vs. Protected Core & Upstream Isolation
@@ -781,6 +800,7 @@ export interface FatePackageManifestPreview {
     bazi?: string;
   };
   stats: AgentTwinStats;
+  arenaVerification?: TwinArenaVerification | null;
   coreChecksumSha256: string;
   encryptionReady: true;
   exportedAt: string;
@@ -826,6 +846,7 @@ export interface AgentTwinFilter {
   minAge?: number;
   maxAge?: number;
   goldOnly?: boolean;
+  arenaVerifiedOnly?: boolean;
   q?: string;
   includePrivate?: boolean;
 }

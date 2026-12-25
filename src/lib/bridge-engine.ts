@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { getAgentTwin, toPublicTwinSummary } from './agent-twins';
 import { assembleAgentSystemPrompt, buildSlotDispatchPrompt } from './gacha-engine';
 import { loadRefereePhasePrompt } from './referee-engine';
 import { assembleSkillSystemPrompt } from './skill-roster';
@@ -50,7 +51,31 @@ export function writeSlotDispatchFiles(params: {
     const memories = employee?.memories ?? [];
     const handoffPairs = handoffs.map((h) => ({ filename: h.filename, content: h.content }));
     let systemPrompt = assembleAgentSystemPrompt(slot, traits, memories, handoffPairs);
-    if (slot.skillId) {
+    if (slot.twinId) {
+      try {
+        const twinRaw = getAgentTwin(slot.twinId, { sanitizePublic: true });
+        if (twinRaw) {
+          const pub = toPublicTwinSummary(twinRaw);
+          systemPrompt = [
+            `# Talent Hub Digital Twin Slot: ${pub.name}`,
+            `- Twin ID: ${pub.id}`,
+            `- Role: ${pub.industryId} / ${pub.professionId} (${pub.capabilityLevel})`,
+            `- Tagline: ${pub.tagline}`,
+            pub.specialties.length > 0 ? `- Specialties: ${pub.specialties.join(', ')}` : '',
+            `- Persona: ${pub.age !== undefined ? `${pub.age} y/o` : 'n/a'} · ${pub.currentMbti || slot.mbti} · ${pub.zodiac || 'n/a'}`,
+            '',
+            '> Protected Core Notice: Private system instructions and external upstream credentials stay server-side inside FateOps and are intentionally omitted from dispatch files.',
+            handoffPairs.length > 0
+              ? `\n---\n## Handoffs\n${handoffPairs.map((h) => `### ${h.filename}\n${h.content.trim()}`).join('\n\n')}`
+              : '',
+          ]
+            .filter(Boolean)
+            .join('\n');
+        }
+      } catch {
+        // Fall back to public gacha-engine prompt
+      }
+    } else if (slot.skillId) {
       try {
         systemPrompt = buildSkillSystemPrompt(slot, handoffPairs, Boolean(meta.anonymizeForReferee));
       } catch {

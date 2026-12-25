@@ -22,6 +22,7 @@ import { LeftSidebar } from '@/components/LeftSidebar';
 import { NewTaskModal } from '@/components/NewTaskModal';
 import { RightRefereePanel } from '@/components/RightRefereePanel';
 import { TalentDirectory } from '@/components/TalentDirectory';
+import { TeamRaceModal } from '@/components/TeamRaceModal';
 import { TwinHirePanel } from '@/components/TwinHirePanel';
 import { TwinPackageModal } from '@/components/TwinPackageModal';
 import { UI_COPY } from '@/lib/i18n';
@@ -49,6 +50,7 @@ export default function FateOpsConsolePage() {
   const [pkgModalOpen, setPkgModalOpen] = useState(false);
   const [pkgModalMode, setPkgModalMode] = useState<'export' | 'import'>('import');
   const [pkgTargetTwin, setPkgTargetTwin] = useState<PublicAgentTwinSummary | null>(null);
+  const [teamRaceTwins, setTeamRaceTwins] = useState<PublicAgentTwinSummary[] | null>(null);
 
   const [engineStatus, setEngineStatus] = useState<EngineStatus | null>(null);
   const [providers, setProviders] = useState<PublicProviderSummary[]>([]);
@@ -791,6 +793,7 @@ export default function FateOpsConsolePage() {
               setPkgModalMode('export');
               setPkgModalOpen(true);
             }}
+            onLaunchTeamRace={(selected) => setTeamRaceTwins(selected)}
             onEditTwin={(twin) => {
               setEditingTwin(twin);
               setCreateTwinOpen(true);
@@ -893,6 +896,20 @@ export default function FateOpsConsolePage() {
               : `Imported twin: ${imported.name} (reviews reset to 0)`,
             'ok'
           );
+        }}
+        onNotify={showToast}
+      />
+      <TeamRaceModal
+        open={Boolean(teamRaceTwins && teamRaceTwins.length >= 2)}
+        twins={teamRaceTwins ?? []}
+        locale={locale}
+        onClose={() => setTeamRaceTwins(null)}
+        onLaunched={async (taskId) => {
+          setViewMode('lab');
+          setActiveTaskId(taskId);
+          setActiveTab('single');
+          await loadTasks();
+          await loadTaskDetail(taskId);
         }}
         onNotify={showToast}
       />

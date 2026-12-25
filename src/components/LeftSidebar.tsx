@@ -331,6 +331,11 @@ export function LeftSidebar({
                         ⚡ {slot.providerLabel}
                       </span>
                     )}
+                    {slot.twinName && (
+                      <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 truncate max-w-[160px]">
+                        Twin · {slot.twinName}
+                      </span>
+                    )}
                     {slot.skillAlias && (
                       <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30 truncate max-w-[140px]">
                         Skill · {activeMeta?.anonymizeForReferee ? slot.skillAlias : slot.skillDisplayName || slot.skillAlias}

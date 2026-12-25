@@ -22,6 +22,7 @@ import type {
   Locale,
   PublicAgentTwinSummary,
   TwinAgeStage,
+  TwinArenaVerification,
   TwinBloodType,
   TwinCapabilityLevel,
   TwinSourceKind,
@@ -202,6 +203,7 @@ export function toPublicTwinSummary(twin: AgentTwinProfile): PublicAgentTwinSumm
     personaEvolutionLog: twin.personaEvolutionLog ? [...twin.personaEvolutionLog] : undefined,
     reviews: [...(twin.reviews ?? [])],
     stats,
+    arenaVerification: twin.arenaVerification ?? null,
     hasProtectedCore: Boolean(
       twin.systemInstructions?.trim() || twin.bundleId || twin.upstreamEndpointUrl
     ),
@@ -240,6 +242,7 @@ export function exportManifestPreview(twin: AgentTwinProfile): FatePackageManife
       bazi: twin.bazi,
     },
     stats,
+    arenaVerification: twin.arenaVerification ?? null,
     coreChecksumSha256: twin.coreChecksumSha256 || computeTwinCoreChecksum(twin),
     encryptionReady: true,
     exportedAt: new Date().toISOString(),
@@ -297,6 +300,7 @@ export function filterAgentTwins(twins: AgentTwinProfile[], filter: AgentTwinFil
       if (typeof t.age !== 'number' || t.age > filter.maxAge) return false;
     }
     if (filter.goldOnly && !t.stats.isGoldEmployee) return false;
+    if (filter.arenaVerifiedOnly && !t.arenaVerification) return false;
     if (filter.q && filter.q.trim()) {
       const q = filter.q.trim().toLowerCase();
       const hay = [
@@ -539,6 +543,7 @@ export async function upsertAgentTwin(
     personaEvolutionLog: evolutionLog,
     reviews,
     stats: computeTwinStats(reviews),
+    arenaVerification: existing?.arenaVerification ?? null,
   };
 
   if (!nextTwin.name || !nextTwin.tagline || !nextTwin.systemInstructions) {
@@ -592,6 +597,25 @@ export async function addAgentTwinReview(
   };
   await saveTwinRecord(updated, root);
   return { twin: updated, review };
+}
+
+export async function saveTwinArenaVerification(
+  twinId: string,
+  verification: TwinArenaVerification,
+  options: { twinsRootDir?: string } = {}
+): Promise<AgentTwinProfile> {
+  const root = options.twinsRootDir ?? TWINS_DIR;
+  const existing = getAgentTwin(twinId, { twinsRootDir: root, sanitizePublic: false });
+  if (!existing) {
+    throw new Error(`未找到分身：${twinId}`);
+  }
+  const updated: AgentTwinProfile = {
+    ...existing,
+    arenaVerification: verification,
+    updatedAt: new Date().toISOString(),
+  };
+  await saveTwinRecord(updated, root);
+  return updated;
 }
 
 export function assembleTwinSystemPrompt(twin: AgentTwinProfile, locale: Locale = 'zh'): string {

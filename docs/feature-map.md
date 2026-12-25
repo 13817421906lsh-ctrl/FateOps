@@ -1,10 +1,10 @@
-# FateOps Feature Map (v1.1.0)
+# FateOps Feature Map (v1.2.0)
 
 This map documents FateOps's core user-facing workflows across the **Talent Hub (Bilingual AI Employee Routing Marketplace)** and the **Advanced Lab**, along with exact module paths, API endpoints, and runtime verification evidence.
 
 ---
 
-## Part A: Talent Hub — Bilingual AI Employee Routing Marketplace (v1.0.0–v1.1.0)
+## Part A: Talent Hub — Bilingual AI Employee Routing Marketplace (v1.0.0–v1.2.0)
 
 ### 1. Bilingual Talent Directory & Multi-Filter Screening
 - **UI Entry**: Default **Talent Hub (人才库)** view (`src/components/TalentDirectory.tsx`) + top-bar **中文 / EN** language switch (`src/lib/i18n.ts`).
@@ -63,7 +63,16 @@ This map documents FateOps's core user-facing workflows across the **Talent Hub 
 - **API Endpoint**: `POST /api/twins/package` (`action: 'export' | 'import'`).
 - **Verification Evidence**:
   - `public_card` strips `systemInstructions`, `providerId`, `bundleId`, and all 5 upstream fields.
-  - `sealed_core` encrypts instructions (excluding external upstream credentials by default unless opted in), rejects wrong passphrases / tampered `authTag`, and always resets `reviews: []` on import (anti-spoofing).
+  - `sealed_core` encrypts instructions (excluding external upstream credentials by default unless opted in), rejects wrong passphrases / tampered `authTag`, and always resets `reviews: []` and `arenaVerification: null` on import (anti-spoofing).
+
+### 6. Arena Objective Verification Badges & Multi-Twin Lab Team Race (v1.2.0)
+- **Arena Cases**: `arena/cases/cloud_ai_sec_01.json` (Cloud & AI Security) and `arena/cases/mep_tender_boq_01.json` (MEP Retrofit BOQ & Tender Audit).
+- **UI Entry**:
+  - `TalentDirectory`: **Arena Verified Only** filter toggle, green verification badge (`Arena XX% (+XX% · X FP)` with SHA-256 hash tooltip), and `+ Team` selector (2–4 twins) + sticky **Launch Multi-Twin Lab Race** bar → `src/components/TeamRaceModal.tsx`.
+  - `TwinHirePanel`: **Arena Blind Benchmark** card to run objective benchmark verification directly against the twin's protected core or upstream endpoint.
+- **Core Modules & APIs**:
+  - `src/lib/twin-arena.ts` + `POST /api/twins/[id]/arena` — Executes blind benchmark scoring (BYOK referee when configured, deterministic domain-calibrated fallback otherwise), logs to gitignored `arena/results.local.json`, and persists `arenaVerification` on the twin.
+  - `src/lib/twin-team-race.ts` + `POST /api/twins/team-race` — Dispatches 2–4 selected Talent Hub twins straight into a Lab Race task (`agents/slot_*.md` in 4-section format) while **strictly keeping protected `systemInstructions` and upstream credentials out of `workspaces/<taskId>/dispatch/`**.
 
 ---
 

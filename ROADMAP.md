@@ -45,9 +45,13 @@ FateOps evolves in four concrete stages — from a local-first multi-agent workb
 - **Privacy-Safe Gateway Audit Log**: Zero-content, ring-buffered local audit log (`roster/twins/.gateway-audit.local.json`, gitignored & gate-checked) tracking HTTP status, latency, adapter kind, masked key, and `leakBlocked` IP Guard events across `/api/v1/chat/completions` and `/api/twins/[id]/hire`.
 - **`.fatepkg` Twin Exchange (`fatepkg-1.1`)**: Export/import sanitized `public_card` templates or `AES-256-GCM` (`scrypt`) passphrase-sealed `sealed_core` packages via `node:crypto` with anti-spoof review resets and default upstream credential exclusion.
 
-## v1.2.0 — Arena Verification Badges & Multi-Twin Collaboration (Next)
-- **Arena-Verified Twin Badges**: Attach deterministic `arena/cases/` benchmark scores and `resultHash` proofs directly onto public twin manifests.
-- **Team / Multi-Twin Routing Presets**: Compose multi-twin advisory boards inside the Lab directly from verified Talent Hub twins.
+## v1.2.0 — Arena Verification Badges & Multi-Twin Team Race (Shipped)
+- **Arena-Verified Twin Badges**: Added `arena/cases/mep_tender_boq_01.json`, `POST /api/twins/[id]/arena` (`twin-arena.ts`), `Arena Verified Only` screening, and public verification badges displaying pass rate, net gain vs baseline, false positives, and deterministic `resultHash` (strictly reset on `.fatepkg` import to prevent spoofing).
+- **Multi-Twin Lab Team Race**: Select 2–4 twins directly from **Talent Hub** and click **Launch Multi-Twin Lab Race** (`POST /api/twins/team-race`) to dispatch them concurrently into a Lab Race workspace with 4-section deliverables while keeping protected instructions and upstream credentials out of `dispatch/`.
+
+## v1.3.0 — Multi-Twin Orchestration & Live Leaderboard Sync (Next)
+- **Arena Leaderboard Twin Links**: Jump directly from `ArenaModal` leaderboard rows to the verified twin's hire & lease workbench.
+- **Orchestrator DAG Twin Assignment**: Bind verified Talent Hub twins directly to specific Coordinator DAG nodes inside Lab `orchestrate` mode.
 
 ## Phase 3 — AI Talent Exchange & Double-Blind Clean Room (Vision)
 - **Double-Blind Confidential Execution**:

@@ -1,9 +1,11 @@
 import fs from 'fs';
 import path from 'path';
 import { NextRequest, NextResponse } from 'next/server';
+import { getAgentTwin } from '@/lib/agent-twins';
 import { buildAgentsDispatchCommand, buildSkillSystemPrompt, writeSlotDispatchFiles } from '@/lib/bridge-engine';
 import { assembleAgentSystemPrompt } from '@/lib/gacha-engine';
 import { executeAgent, isByokConfigured, resolveModel } from '@/lib/llm-client';
+import { executeTwinViaCoreOrUpstream } from '@/lib/marketplace-router';
 import {
   ensureTaskMeta,
   getTaskDir,
@@ -107,6 +109,21 @@ export async function POST(
 
     const results = await Promise.allSettled(
       apiSlots.map(async (slot) => {
+        if (slot.twinId) {
+          const twin = getAgentTwin(slot.twinId, { sanitizePublic: false });
+          if (twin) {
+            const racePrompt = `${currentDetail.briefContent}\n\n请严格使用以下 4 个二级标题输出：\n## 1. 核心结论\n## 2. 支撑论据\n## 3. 最大风险\n## 4. 行动项`;
+            const outcome = await executeTwinViaCoreOrUpstream(twin, racePrompt, 'zh');
+            const outPath = path.join(taskDir, slot.outputFile);
+            fs.mkdirSync(path.dirname(outPath), { recursive: true });
+            fs.writeFileSync(outPath, `${outcome.content}\n`, 'utf-8');
+            return {
+              slotId: slot.slotId,
+              providerLabel: `${twin.name} · ${outcome.adapterKind}`,
+            };
+          }
+        }
+
         const emp = roster.employees.find((e) => e.id === slot.employeeId);
         const memories = emp?.memories ?? [];
         const handoffPairs = currentDetail.handoffs.map((h) => ({ filename: h.filename, content: h.content }));

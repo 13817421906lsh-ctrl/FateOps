@@ -28,6 +28,7 @@ import {
 } from '@/lib/i18n';
 import { SimpleMarkdown } from './SimpleMarkdown';
 import type {
+  ArenaBenchmarkCase,
   GatewayAuditEntry,
   GatewayAuditSummary,
   Locale,
@@ -108,6 +109,11 @@ export function TwinHirePanel({
   });
   const [auditLoading, setAuditLoading] = useState(false);
 
+  // v1.2.0 — Arena Blind Benchmark Verification
+  const [arenaCases, setArenaCases] = useState<ArenaBenchmarkCase[]>([]);
+  const [selectedCaseId, setSelectedCaseId] = useState('');
+  const [runningArena, setRunningArena] = useState(false);
+
   useEffect(() => {
     if (typeof window !== 'undefined' && window.location?.origin) {
       setOriginUrl(window.location.origin);
@@ -165,6 +171,52 @@ export function TwinHirePanel({
     void loadLeases();
     void loadAudit();
   }, [loadLeases, loadAudit]);
+
+  useEffect(() => {
+    fetch('/api/arena', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : { cases: [] }))
+      .then((d: { cases?: ArenaBenchmarkCase[] }) => {
+        const list = d.cases ?? [];
+        setArenaCases(list);
+        if (list.length > 0) {
+          const defaultCase =
+            twin.industryId === 'engineering_construction'
+              ? list.find((c) => c.id.includes('mep'))?.id ?? list[0].id
+              : twin.industryId === 'software_security'
+                ? list.find((c) => c.id.includes('sec'))?.id ?? list[0].id
+                : list[0].id;
+          setSelectedCaseId((prev) => prev || defaultCase);
+        }
+      })
+      .catch(() => undefined);
+  }, [twin.industryId]);
+
+  const handleRunArena = async () => {
+    if (!selectedCaseId) return;
+    setRunningArena(true);
+    try {
+      const res = await fetch(`/api/twins/${encodeURIComponent(twin.id)}/arena`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ caseId: selectedCaseId, locale }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Arena verification failed');
+      onTwinUpdated(data.twin as PublicAgentTwinSummary);
+      setDeliverable(String(data.deliverable ?? ''));
+      setExecutionMode(`arena:${data.verification?.adapterKind ?? 'verified'}`);
+      onNotify(
+        locale === 'zh'
+          ? `已完成 Arena 验真：${Math.round((data.verification?.passRate ?? 0) * 100)}% 通过`
+          : `Arena verified: ${Math.round((data.verification?.passRate ?? 0) * 100)}% pass rate`,
+        'ok'
+      );
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Arena verification failed', 'err');
+    } finally {
+      setRunningArena(false);
+    }
+  };
 
   const handleIssueLease = async () => {
     setIssuingLease(true);
@@ -742,8 +794,61 @@ export function TwinHirePanel({
           </div>
         </div>
 
-        {/* Right: Real User Rating + Evolution & History */}
+        {/* Right: Arena Blind Benchmark + Real User Rating + Evolution & History */}
         <div className="lg:col-span-5 p-5 overflow-y-auto space-y-5 bg-[#0D131F]">
+          <div className="rounded-xl border border-emerald-500/30 bg-[#0F1B1D] p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-semibold text-emerald-200 flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                {t.arenaCardTitle}
+              </h3>
+              {twin.arenaVerification && (
+                <span className="font-mono text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/50">
+                  {Math.round(twin.arenaVerification.passRate * 100)}% (
+                  {twin.arenaVerification.netGainVsBaseline >= 0 ? '+' : ''}
+                  {Math.round(twin.arenaVerification.netGainVsBaseline * 100)}% ·{' '}
+                  {twin.arenaVerification.falsePositiveCount} FP)
+                </span>
+              )}
+            </div>
+
+            {twin.arenaVerification ? (
+              <div className="rounded-lg bg-[#091214] border border-emerald-500/25 px-3 py-2 text-[10px] font-mono text-emerald-200/90 space-y-1">
+                <div className="truncate">{twin.arenaVerification.caseTitle}</div>
+                <div className="text-slate-400">
+                  {twin.arenaVerification.passedCount}/{twin.arenaVerification.totalChecks} checks · SHA-256:{' '}
+                  {twin.arenaVerification.resultHash.slice(0, 12)}…
+                </div>
+              </div>
+            ) : (
+              <p className="text-[11px] text-slate-400">{t.arenaNotVerifiedYet}</p>
+            )}
+
+            <div className="flex items-center gap-2">
+              <select
+                value={selectedCaseId}
+                onChange={(e) => setSelectedCaseId(e.target.value)}
+                aria-label={t.arenaSelectCase}
+                className="flex-1 min-w-0 rounded-lg bg-[#090D14] border border-slate-700 px-2.5 py-1.5 text-xs text-slate-100"
+              >
+                {arenaCases.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.id} · {c.difficulty}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={handleRunArena}
+                disabled={runningArena || !selectedCaseId}
+                className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/50 text-xs font-semibold text-emerald-100 disabled:opacity-50"
+              >
+                {runningArena && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {runningArena ? t.arenaRunningBtn : t.arenaRunBtn}
+              </button>
+            </div>
+          </div>
+
           <form onSubmit={handleSubmitReview} className="rounded-xl border border-amber-500/25 bg-[#101725] p-4 space-y-3">
             <h3 className="text-xs font-semibold text-amber-200 flex items-center gap-1.5">
               <Award className="w-4 h-4 text-amber-400" />
