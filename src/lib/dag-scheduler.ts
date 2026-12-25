@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { getAgentTwin } from './agent-twins';
 import {
   getSubtaskDir,
   readOrchestrationPlan,
@@ -12,6 +13,7 @@ import {
   writeSubtaskTextFile,
 } from './fs-store';
 import { executeAgent } from './llm-client';
+import { executeTwinViaCoreOrUpstream, type TwinExecutorFn } from './marketplace-router';
 import { resolveProviderConfig } from './providers-store';
 import { assembleSkillSystemPrompt } from './skill-roster';
 import type {
@@ -274,6 +276,8 @@ export async function tickOrchestration(
     workspacesRoot?: string;
     onlySubtaskId?: string;
     executor?: SubtaskExecutorFn;
+    twinsRootDir?: string;
+    twinExecutor?: TwinExecutorFn;
   }
 ): Promise<TickOrchestrationResult> {
   const workspacesRoot = options?.workspacesRoot ?? WORKSPACES_DIR;
@@ -332,6 +336,24 @@ export async function tickOrchestration(
 
     if (options?.executor) {
       return options.executor(item.node, invocation);
+    }
+
+    if (item.node.twinId) {
+      const twin = getAgentTwin(item.node.twinId, {
+        twinsRootDir: options?.twinsRootDir,
+        sanitizePublic: false,
+      });
+      if (!twin) {
+        throw new Error(`未找到节点绑定的数字分身：${item.node.twinId}`);
+      }
+      const outcome = await executeTwinViaCoreOrUpstream(twin, item.prompt.userPrompt, 'zh', {
+        executor: options?.twinExecutor,
+      });
+      return {
+        content: outcome.content,
+        adapterKind: outcome.adapterKind,
+        durationMs: outcome.durationMs ?? 0,
+      };
     }
 
     const resolved = resolveProviderConfig(item.node.providerId, false);

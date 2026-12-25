@@ -17,6 +17,7 @@ import {
 import { useCallback, useEffect, useState } from 'react';
 import type {
   OrchestrationPlan,
+  PublicAgentTwinSummary,
   PublicProviderSummary,
   SubtaskFeedback,
   SubtaskNode,
@@ -27,6 +28,7 @@ import type {
 interface OrchestrationBoardProps {
   task: TaskDetailResponse;
   providers: PublicProviderSummary[];
+  twins?: PublicAgentTwinSummary[];
 }
 
 interface PlanSnapshotResponse {
@@ -48,7 +50,7 @@ const STATUS_STYLE: Record<SubtaskStatus, { label: string; cls: string }> = {
   failed: { label: 'FAILED', cls: 'bg-rose-500/20 text-rose-300 border-rose-400/40' },
 };
 
-export function OrchestrationBoard({ task, providers }: OrchestrationBoardProps) {
+export function OrchestrationBoard({ task, providers, twins = [] }: OrchestrationBoardProps) {
   const [snapshot, setSnapshot] = useState<PlanSnapshotResponse>({
     plan: null,
     outputs: {},
@@ -142,7 +144,7 @@ export function OrchestrationBoard({ task, providers }: OrchestrationBoardProps)
 
   const handleSubtaskAction = async (
     node: SubtaskNode,
-    action: 'run' | 'approve' | 'revise' | 'fire' | 'rerun_stale',
+    action: 'run' | 'approve' | 'revise' | 'fire' | 'rerun_stale' | 'assign_twin',
     extra?: Record<string, unknown>
   ) => {
     setBusyKey(`${node.id}:${action}`);
@@ -169,6 +171,38 @@ export function OrchestrationBoard({ task, providers }: OrchestrationBoardProps)
       setNotice(`子任务 ${node.id} 已执行 ${action}${staleNote}`);
     } catch (err) {
       setNotice(err instanceof Error ? err.message : '子任务操作失败');
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleAutoAssignTwins = async () => {
+    if (!plan || twins.length === 0) return;
+    setBusyKey('auto-assign');
+    setNotice(null);
+    let assigned = 0;
+    try {
+      for (const node of plan.subtasks) {
+        if (node.twinId) continue;
+        const targetMbti = node.suggestedMbti?.toUpperCase();
+        const match =
+          (targetMbti && twins.find((tw) => (tw.currentMbti ?? '').toUpperCase() === targetMbti)) ||
+          twins[assigned % twins.length];
+        if (!match) continue;
+        const res = await fetch(
+          `/api/tasks/${encodeURIComponent(taskId)}/subtasks/${encodeURIComponent(node.id)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'assign_twin', twinId: match.id }),
+          }
+        );
+        if (res.ok) assigned += 1;
+      }
+      await fetchPlan();
+      setNotice(`已自动为 ${assigned} 个子任务节点指派人才库数字分身。`);
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : '自动指派分身失败');
     } finally {
       setBusyKey(null);
     }
@@ -213,6 +247,16 @@ export function OrchestrationBoard({ task, providers }: OrchestrationBoardProps)
           </button>
           {plan && (
             <>
+              {twins.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void handleAutoAssignTwins()}
+                  disabled={busyKey !== null}
+                  className="px-2.5 py-1.5 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-xs text-emerald-200 flex items-center gap-1 disabled:opacity-50"
+                >
+                  按 MBTI 自动指派分身
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => void handleOrchestrate('tick')}
@@ -321,6 +365,11 @@ export function OrchestrationBoard({ task, providers }: OrchestrationBoardProps)
                               {node.suggestedMbti}
                             </span>
                           )}
+                          {node.twinName && (
+                            <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-200 border border-emerald-400/40">
+                              Twin · {node.twinName}
+                            </span>
+                          )}
                         </div>
                         <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">
                           {node.objective}
@@ -369,6 +418,31 @@ export function OrchestrationBoard({ task, providers }: OrchestrationBoardProps)
                       </div>
                     )}
 
+                    {/* Digital Twin Assignment */}
+                    {twins.length > 0 && (
+                      <div className="flex items-center gap-2 text-[10px]">
+                        <span className="font-mono text-slate-400 shrink-0">指派分身:</span>
+                        <select
+                          value={node.twinId ?? ''}
+                          onChange={(e) =>
+                            void handleSubtaskAction(node, 'assign_twin', {
+                              twinId: e.target.value,
+                            })
+                          }
+                          disabled={busyKey !== null}
+                          className="flex-1 min-w-0 rounded bg-[#090D14] border border-slate-800 px-2 py-1 text-[11px] text-slate-200 focus:outline-none focus:border-emerald-400"
+                        >
+                          <option value="">（默认使用通用执行器 / BYOM）</option>
+                          {twins.map((tw) => (
+                            <option key={tw.id} value={tw.id}>
+                              {tw.name} · {tw.capabilityLevel}
+                              {tw.currentMbti ? ` · ${tw.currentMbti}` : ''}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+
                     {/* Inline feedback input */}
                     <input
                       type="text"
@@ -385,7 +459,7 @@ export function OrchestrationBoard({ task, providers }: OrchestrationBoardProps)
                       <button
                         type="button"
                         onClick={() => void handleSubtaskAction(node, 'run')}
-                        disabled={busyKey !== null || providers.length === 0}
+                        disabled={busyKey !== null || (!node.twinId && providers.length === 0)}
                         className="px-2.5 py-1 rounded bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-[11px] text-sky-200 flex items-center gap-1 disabled:opacity-40"
                       >
                         <Play className="w-3 h-3" />

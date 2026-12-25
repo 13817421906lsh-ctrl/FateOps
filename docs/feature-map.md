@@ -1,10 +1,10 @@
-# FateOps Feature Map (v1.2.0)
+# FateOps Feature Map (v1.3.0)
 
 This map documents FateOps's core user-facing workflows across the **Talent Hub (Bilingual AI Employee Routing Marketplace)** and the **Advanced Lab**, along with exact module paths, API endpoints, and runtime verification evidence.
 
 ---
 
-## Part A: Talent Hub — Bilingual AI Employee Routing Marketplace (v1.0.0–v1.2.0)
+## Part A: Talent Hub — Bilingual AI Employee Routing Marketplace (v1.0.0–v1.3.0)
 
 ### 1. Bilingual Talent Directory & Multi-Filter Screening
 - **UI Entry**: Default **Talent Hub (人才库)** view (`src/components/TalentDirectory.tsx`) + top-bar **中文 / EN** language switch (`src/lib/i18n.ts`).
@@ -65,14 +65,22 @@ This map documents FateOps's core user-facing workflows across the **Talent Hub 
   - `public_card` strips `systemInstructions`, `providerId`, `bundleId`, and all 5 upstream fields.
   - `sealed_core` encrypts instructions (excluding external upstream credentials by default unless opted in), rejects wrong passphrases / tampered `authTag`, and always resets `reviews: []` and `arenaVerification: null` on import (anti-spoofing).
 
-### 6. Arena Objective Verification Badges & Multi-Twin Lab Team Race (v1.2.0)
-- **Arena Cases**: `arena/cases/cloud_ai_sec_01.json` (Cloud & AI Security) and `arena/cases/mep_tender_boq_01.json` (MEP Retrofit BOQ & Tender Audit).
+### 6. Arena Objective Verification Badges & Multi-Twin Lab Collaboration (v1.2.0–v1.3.0)
+- **All 5 Industry Arena Cases** (`arena/cases/`):
+  - `cloud_ai_sec_01.json` (Cloud & AI Security)
+  - `mep_tender_boq_01.json` (MEP Retrofit BOQ & Tender Audit)
+  - `legal_saas_msa_01.json` (Cross-Border Enterprise SaaS MSA & DPA)
+  - `global_gtm_plg_01.json` (Open-Core Developer Tool Global GTM & PLG Pricing)
+  - `hardtech_equity_dd_01.json` (AI Compute & Semiconductor Equipment Equity DD)
 - **UI Entry**:
-  - `TalentDirectory`: **Arena Verified Only** filter toggle, green verification badge (`Arena XX% (+XX% · X FP)` with SHA-256 hash tooltip), and `+ Team` selector (2–4 twins) + sticky **Launch Multi-Twin Lab Race** bar → `src/components/TeamRaceModal.tsx`.
-  - `TwinHirePanel`: **Arena Blind Benchmark** card to run objective benchmark verification directly against the twin's protected core or upstream endpoint.
+  - `TalentDirectory`: **Arena Verified Only** filter toggle, green verification badge (`Arena XX% (+XX% · X FP)` with SHA-256 hash tooltip), and `+ Team` selector (2–4 twins) + sticky **Launch Multi-Twin Lab Race** bar → `src/components/TeamRaceModal.tsx` (supports both **Same-Task Race** and **Orca Coordinator DAG** modes).
+  - `TwinHirePanel`: **Arena Blind Benchmark** card (auto-selects the matching case for all 5 industries).
+  - `ArenaModal`: Leaderboard **雇佣分身** button jumps straight into the verified twin's hire & lease workbench.
+  - `OrchestrationBoard`: Per-node **Digital Twin dropdown** (`assign_twin`), **按 MBTI 自动指派分身** quick action, and twin-enabled `Run` without requiring global API keys.
 - **Core Modules & APIs**:
-  - `src/lib/twin-arena.ts` + `POST /api/twins/[id]/arena` — Executes blind benchmark scoring (BYOK referee when configured, deterministic domain-calibrated fallback otherwise), logs to gitignored `arena/results.local.json`, and persists `arenaVerification` on the twin.
-  - `src/lib/twin-team-race.ts` + `POST /api/twins/team-race` — Dispatches 2–4 selected Talent Hub twins straight into a Lab Race task (`agents/slot_*.md` in 4-section format) while **strictly keeping protected `systemInstructions` and upstream credentials out of `workspaces/<taskId>/dispatch/`**.
+  - `src/lib/twin-arena.ts` + `POST /api/twins/[id]/arena` — Executes blind benchmark scoring (BYOK referee when configured, deterministic domain-calibrated fallback otherwise), logs `twinId` to gitignored `arena/results.local.json`, and persists `arenaVerification`.
+  - `src/lib/twin-team-race.ts` + `POST /api/twins/team-race` — Dispatches 2–4 selected Talent Hub twins straight into a Lab **Race** task (`agents/slot_*.md` in 4-section format) or **Orca DAG** pipeline (`plan.json` chained nodes) while keeping protected `systemInstructions` and upstream credentials out of `dispatch/` and `plan.json`.
+  - `src/lib/dag-scheduler.ts` + `POST /api/tasks/[id]/subtasks/[subtaskId]` (`action: 'assign_twin'`) — Routes DAG nodes directly through `executeTwinViaCoreOrUpstream` (protected core + IP Guard) when `node.twinId` is assigned.
 
 ---
 

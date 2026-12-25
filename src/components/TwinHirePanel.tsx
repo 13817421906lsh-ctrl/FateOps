@@ -184,7 +184,13 @@ export function TwinHirePanel({
               ? list.find((c) => c.id.includes('mep'))?.id ?? list[0].id
               : twin.industryId === 'software_security'
                 ? list.find((c) => c.id.includes('sec'))?.id ?? list[0].id
-                : list[0].id;
+                : twin.industryId === 'legal_finance'
+                  ? list.find((c) => c.id.includes('legal'))?.id ?? list[0].id
+                  : twin.industryId === 'growth_marketing'
+                    ? list.find((c) => c.id.includes('gtm'))?.id ?? list[0].id
+                    : twin.industryId === 'research_strategy'
+                      ? list.find((c) => c.id.includes('equity'))?.id ?? list[0].id
+                      : list[0].id;
           setSelectedCaseId((prev) => prev || defaultCase);
         }
       })

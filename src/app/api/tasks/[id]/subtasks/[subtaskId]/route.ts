@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { NextRequest, NextResponse } from 'next/server';
+import { getAgentTwin } from '@/lib/agent-twins';
 import { summarizeSubtask } from '@/lib/coordinator-engine';
 import { markDownstreamStale, tickOrchestration } from '@/lib/dag-scheduler';
 import {
@@ -20,7 +21,7 @@ import { formatHandoffWithPreservedClaims } from '@/lib/referee-engine';
 
 export const dynamic = 'force-dynamic';
 
-type SubtaskAction = 'run' | 'approve' | 'revise' | 'fire' | 'rerun_stale';
+type SubtaskAction = 'run' | 'approve' | 'revise' | 'fire' | 'rerun_stale' | 'assign_twin';
 
 export async function POST(
   req: NextRequest,
@@ -38,11 +39,41 @@ export async function POST(
       providerId?: string;
       suggestedMbti?: string;
       skillId?: string;
+      twinId?: string;
     };
 
     const action = body.action;
     if (!action) {
       return NextResponse.json({ error: '缺少必填参数 action' }, { status: 400 });
+    }
+
+    if (action === 'assign_twin') {
+      const updatedPlan = await withPlanLock(id, async () => {
+        const plan = readOrchestrationPlan(id);
+        if (!plan) throw new Error('尚未生成 plan.json');
+        const node = plan.subtasks.find((s) => s.id === subtaskId);
+        if (!node) throw new Error(`未找到子任务：${subtaskId}`);
+
+        const nextTwinId = (body.twinId ?? '').trim();
+        if (!nextTwinId) {
+          node.twinId = undefined;
+          node.twinName = undefined;
+        } else {
+          const twin = getAgentTwin(nextTwinId, { sanitizePublic: true });
+          if (!twin) throw new Error(`未找到分身：${nextTwinId}`);
+          node.twinId = twin.id;
+          node.twinName = twin.name;
+          if (twin.currentMbti) node.suggestedMbti = twin.currentMbti;
+        }
+        node.updatedAt = new Date().toISOString();
+        await saveOrchestrationPlan(id, plan);
+        return plan;
+      });
+
+      return NextResponse.json({
+        action,
+        plan: updatedPlan,
+      });
     }
 
     if (action === 'run') {
@@ -52,11 +83,23 @@ export async function POST(
         const node = plan.subtasks.find((s) => s.id === subtaskId);
         if (!node) throw new Error(`未找到子任务：${subtaskId}`);
         if (body.providerId !== undefined) node.providerId = body.providerId || undefined;
+        if (body.twinId !== undefined) {
+          const tid = body.twinId.trim();
+          if (!tid) {
+            node.twinId = undefined;
+            node.twinName = undefined;
+          } else {
+            const twin = getAgentTwin(tid, { sanitizePublic: true });
+            if (!twin) throw new Error(`未找到分身：${tid}`);
+            node.twinId = twin.id;
+            node.twinName = twin.name;
+          }
+        }
         if (node.status === 'failed') {
           node.status = 'queued';
           node.lastError = undefined;
           await saveOrchestrationPlan(id, plan);
-        } else if (body.providerId !== undefined) {
+        } else if (body.providerId !== undefined || body.twinId !== undefined) {
           await saveOrchestrationPlan(id, plan);
         }
       });
@@ -188,6 +231,18 @@ export async function POST(
         if (body.providerId !== undefined) node.providerId = body.providerId || undefined;
         if (body.suggestedMbti) node.suggestedMbti = body.suggestedMbti.trim();
         if (body.skillId !== undefined) node.skillId = body.skillId || undefined;
+        if (body.twinId !== undefined) {
+          const tid = body.twinId.trim();
+          if (!tid) {
+            node.twinId = undefined;
+            node.twinName = undefined;
+          } else {
+            const twin = getAgentTwin(tid, { sanitizePublic: true });
+            if (!twin) throw new Error(`未找到分身：${tid}`);
+            node.twinId = twin.id;
+            node.twinName = twin.name;
+          }
+        }
         node.updatedAt = new Date().toISOString();
 
         if (wasDone) {

@@ -21,7 +21,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { OrchestrationBoard } from '@/components/OrchestrationBoard';
 import { parseStructuredSections } from '@/lib/markdown-sections';
-import type { EngineStatus, PublicProviderSummary, TaskDetailResponse, TraitsDB } from '@/lib/types';
+import type { EngineStatus, PublicAgentTwinSummary, PublicProviderSummary, TaskDetailResponse, TraitsDB } from '@/lib/types';
 
 export type CenterTab = 'single' | 'diff' | 'brief' | 'dispatch' | 'final';
 
@@ -29,6 +29,7 @@ interface CenterWorkbenchProps {
   task: TaskDetailResponse | null;
   engineStatus: EngineStatus | null;
   providers: PublicProviderSummary[];
+  twins?: PublicAgentTwinSummary[];
   traits: TraitsDB | null;
   selectedSlotId: string | null;
   activeTab: CenterTab;
@@ -59,6 +60,7 @@ export function CenterWorkbench({
   task,
   engineStatus,
   providers,
+  twins = [],
   traits,
   selectedSlotId,
   activeTab,
@@ -182,7 +184,7 @@ export function CenterWorkbench({
   }
 
   if (task.meta.mode === 'orchestrate') {
-    return <OrchestrationBoard task={task} providers={providers} />;
+    return <OrchestrationBoard task={task} providers={providers} twins={twins} />;
   }
 
   const totalSlots = task.meta.slots.length;

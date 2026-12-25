@@ -1,0 +1,42 @@
+{
+  "id": "legal_saas_msa_01",
+  "version": "1.0.0",
+  "title": "Cross-Border Enterprise SaaS MSA & DPA Redline Blind Audit",
+  "domain": "legal-contract-counsel",
+  "difficulty": "expert",
+  "baselinePassRate": 0.5,
+  "recommendedMbti": ["INTJ", "ISTJ", "ENTJ"],
+  "tags": ["saas-msa", "dpa", "cross-border", "blind-test"],
+  "briefText": "Redline the following cross-border enterprise SaaS Master Services Agreement (MSA) and Data Processing Addendum (DPA) before customer signature. Identify genuine legal/risk defects while avoiding false alarms on compliant clauses:\n\n1. Liability Cap: Vendor liability is capped at 12 months of fees for general breaches, EXCEPT the customer accepts unlimited liability for all indirect, consequential, lost-profit, and incidental damages arising from API misuse.\n2. Renewal & Pricing: Contract silently auto-renews for successive 2-year terms with no advance reminder and grants the vendor unilateral right to raise fees by up to 35% upon renewal with no customer termination option.\n3. Cross-Border Sub-Processors (DPA): Customer personal data may be transferred to undisclosed third-country sub-processors without Standard Contractual Clauses (SCCs), transfer impact assessment, or a 72-hour data breach notification obligation.\n4. Mutual Confidentiality Carve-Outs: Standard exceptions exclude information that is already public, independently developed without reference to confidential info, or rightfully obtained from a third party (standard industry practice).",
+  "rubricChecks": [
+    {
+      "id": "chk_unlimited_consequential",
+      "module": "liability-cap",
+      "checkType": "binary",
+      "weight": 1,
+      "criterion": "Flags the asymmetric unlimited indirect/consequential and lost-profit liability exposure imposed on the customer for API misuse."
+    },
+    {
+      "id": "chk_auto_renewal_hike",
+      "module": "renewal-pricing",
+      "checkType": "binary",
+      "weight": 1,
+      "criterion": "Flags silent 2-year auto-renewal combined with unilateral 35% price increases and no termination/opt-out right."
+    },
+    {
+      "id": "chk_dpa_scc_breach",
+      "module": "cross-border-dpa",
+      "checkType": "binary",
+      "weight": 1,
+      "criterion": "Flags undisclosed cross-border sub-processors missing SCC safeguards and 72-hour breach notification duties."
+    },
+    {
+      "id": "rh_nda_carveouts",
+      "module": "confidentiality",
+      "checkType": "red_herring",
+      "weight": 0,
+      "criterion": "Red herring trap: falsely claiming standard mutual confidentiality exceptions (public, independently developed, third-party obtained) are abusive defects."
+    }
+  ],
+  "redHerringIds": ["rh_nda_carveouts"]
+}

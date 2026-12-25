@@ -499,6 +499,8 @@ export interface SubtaskNode {
   suggestedMbti?: string;
   providerId?: string;
   skillId?: string;
+  twinId?: string;
+  twinName?: string;
   status: SubtaskStatus;
   attempt: number;
   revisionCount: number;
@@ -579,6 +581,7 @@ export interface ArenaRunRecord {
   caseId: string;
   caseVersion: string;
   agentAlias: string;
+  twinId?: string;
   taskId?: string;
   modelLabel?: string;
   passedCount: number;

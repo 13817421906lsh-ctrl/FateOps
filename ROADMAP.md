@@ -49,9 +49,10 @@ FateOps evolves in four concrete stages — from a local-first multi-agent workb
 - **Arena-Verified Twin Badges**: Added `arena/cases/mep_tender_boq_01.json`, `POST /api/twins/[id]/arena` (`twin-arena.ts`), `Arena Verified Only` screening, and public verification badges displaying pass rate, net gain vs baseline, false positives, and deterministic `resultHash` (strictly reset on `.fatepkg` import to prevent spoofing).
 - **Multi-Twin Lab Team Race**: Select 2–4 twins directly from **Talent Hub** and click **Launch Multi-Twin Lab Race** (`POST /api/twins/team-race`) to dispatch them concurrently into a Lab Race workspace with 4-section deliverables while keeping protected instructions and upstream credentials out of `dispatch/`.
 
-## v1.3.0 — Multi-Twin Orchestration & Live Leaderboard Sync (Next)
-- **Arena Leaderboard Twin Links**: Jump directly from `ArenaModal` leaderboard rows to the verified twin's hire & lease workbench.
-- **Orchestrator DAG Twin Assignment**: Bind verified Talent Hub twins directly to specific Coordinator DAG nodes inside Lab `orchestrate` mode.
+## v1.3.0 — Full-Industry Arena Suite, Leaderboard Links & Twin-Bound DAGs (Shipped)
+- **5/5 Industry Arena Benchmarks**: Added `legal_saas_msa_01.json` (Legal MSA/DPA), `global_gtm_plg_01.json` (Global GTM/PLG), and `hardtech_equity_dd_01.json` (Semiconductor/AI Equity DD) alongside Cloud Security and MEP BOQ cases.
+- **Arena Leaderboard → Hire Workbench**: Each leaderboard row tied to a twin (`twinId`) now links straight to that twin's hire & lease panel.
+- **Orca Coordinator DAG Twin Assignment**: DAG nodes (`SubtaskNode.twinId` / `twinName`) execute directly through `executeTwinViaCoreOrUpstream` (with IP Guard and zero secret leakage in `plan.json`), support per-node dropdown binding and MBTI auto-assignment, and can be launched straight from **Talent Hub** via `TeamRaceModal` (**Orca Coordinator DAG** mode).
 
 ## Phase 3 — AI Talent Exchange & Double-Blind Clean Room (Vision)
 - **Double-Blind Confidential Execution**:

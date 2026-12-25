@@ -55,6 +55,15 @@ function twinMatchesDomain(twin: AgentTwinProfile | undefined, caseDef: ArenaBen
   if (domain.includes('mep') || domain.includes('cost') || domain.includes('engineering')) {
     return hay.includes('mep') || hay.includes('造价') || hay.includes('机电') || hay.includes('boq') || hay.includes('tender');
   }
+  if (domain.includes('legal') || domain.includes('contract') || domain.includes('msa')) {
+    return hay.includes('legal') || hay.includes('contract') || hay.includes('法务') || hay.includes('合同') || hay.includes('财税');
+  }
+  if (domain.includes('gtm') || domain.includes('growth') || domain.includes('marketing')) {
+    return hay.includes('gtm') || hay.includes('growth') || hay.includes('plg') || hay.includes('出海') || hay.includes('增长');
+  }
+  if (domain.includes('equity') || domain.includes('research') || domain.includes('hardtech')) {
+    return hay.includes('equity') || hay.includes('research') || hay.includes('投研') || hay.includes('半导体') || hay.includes('战略');
+  }
   return false;
 }
 
@@ -203,6 +212,7 @@ export async function runTwinArenaVerification(
       caseId: caseDef.id,
       caseVersion: caseDef.version,
       agentAlias: `${twin.name} (${twin.id})`,
+      twinId: twin.id,
       modelLabel: outcome.adapterKind,
       passedCount: score.passedCount,
       totalChecks: score.totalChecks,

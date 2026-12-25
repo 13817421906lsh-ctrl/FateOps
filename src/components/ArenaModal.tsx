@@ -21,9 +21,16 @@ interface ArenaModalProps {
   open: boolean;
   onClose: () => void;
   onLaunchCase: (caseDef: ArenaBenchmarkCase) => Promise<void> | void;
+  onSelectTwin?: (twinId: string) => void;
 }
 
-export function ArenaModal({ open, onClose, onLaunchCase }: ArenaModalProps) {
+function resolveLeaderboardTwinId(row: ArenaRunRecord): string | null {
+  if (row.twinId && row.twinId.trim()) return row.twinId.trim();
+  const match = row.agentAlias.match(/\((demo_[a-zA-Z0-9_-]+|twin_[a-zA-Z0-9_-]+)\)\s*$/);
+  return match ? match[1] : null;
+}
+
+export function ArenaModal({ open, onClose, onLaunchCase, onSelectTwin }: ArenaModalProps) {
   const [cases, setCases] = useState<ArenaBenchmarkCase[]>([]);
   const [leaderboard, setLeaderboard] = useState<ArenaRunRecord[]>([]);
   const [retro, setRetro] = useState<GardenerRetroReport | null>(null);
@@ -306,34 +313,56 @@ export function ArenaModal({ open, onClose, onLaunchCase }: ArenaModalProps) {
                         <th className="px-3 py-2">误报</th>
                         <th className="px-3 py-2">净增益</th>
                         <th className="px-3 py-2">哈希指纹</th>
+                        {onSelectTwin && <th className="px-3 py-2 text-right">操作</th>}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-800/80">
-                      {leaderboard.map((row, idx) => (
-                        <tr key={row.runId} className="hover:bg-slate-800/30">
-                          <td className="px-3 py-2 font-mono text-amber-300">{idx + 1}</td>
-                          <td className="px-3 py-2">
-                            <div className="font-medium text-slate-200">{row.agentAlias}</div>
-                            {row.modelLabel && (
-                              <div className="text-[10px] font-mono text-slate-500">{row.modelLabel}</div>
+                      {leaderboard.map((row, idx) => {
+                        const rowTwinId = resolveLeaderboardTwinId(row);
+                        return (
+                          <tr key={row.runId} className="hover:bg-slate-800/30">
+                            <td className="px-3 py-2 font-mono text-amber-300">{idx + 1}</td>
+                            <td className="px-3 py-2">
+                              <div className="font-medium text-slate-200">{row.agentAlias}</div>
+                              {row.modelLabel && (
+                                <div className="text-[10px] font-mono text-slate-500">{row.modelLabel}</div>
+                              )}
+                            </td>
+                            <td className="px-3 py-2 font-mono text-sky-300">{row.caseId}</td>
+                            <td className="px-3 py-2 font-mono text-emerald-300">
+                              {row.passedCount}/{row.totalChecks}
+                            </td>
+                            <td className="px-3 py-2 font-mono text-rose-300">
+                              {row.falsePositiveCount}
+                            </td>
+                            <td className="px-3 py-2 font-mono text-slate-200">
+                              {row.netGainVsBaseline >= 0 ? '+' : ''}
+                              {(row.netGainVsBaseline * 100).toFixed(1)}%
+                            </td>
+                            <td className="px-3 py-2 font-mono text-[10px] text-slate-500">
+                              {row.resultHash.slice(0, 10)}…
+                            </td>
+                            {onSelectTwin && (
+                              <td className="px-3 py-2 text-right">
+                                {rowTwinId ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      onSelectTwin(rowTwinId);
+                                      onClose();
+                                    }}
+                                    className="px-2 py-1 rounded bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-[10px] font-medium text-emerald-200 whitespace-nowrap"
+                                  >
+                                    雇佣分身
+                                  </button>
+                                ) : (
+                                  <span className="text-[10px] text-slate-600">—</span>
+                                )}
+                              </td>
                             )}
-                          </td>
-                          <td className="px-3 py-2 font-mono text-sky-300">{row.caseId}</td>
-                          <td className="px-3 py-2 font-mono text-emerald-300">
-                            {row.passedCount}/{row.totalChecks}
-                          </td>
-                          <td className="px-3 py-2 font-mono text-rose-300">
-                            {row.falsePositiveCount}
-                          </td>
-                          <td className="px-3 py-2 font-mono text-slate-200">
-                            {row.netGainVsBaseline >= 0 ? '+' : ''}
-                            {(row.netGainVsBaseline * 100).toFixed(1)}%
-                          </td>
-                          <td className="px-3 py-2 font-mono text-[10px] text-slate-500">
-                            {row.resultHash.slice(0, 10)}…
-                          </td>
-                        </tr>
-                      ))}
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>

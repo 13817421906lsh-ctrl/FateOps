@@ -1,6 +1,6 @@
 'use client';
 
-import { FlaskConical, Loader2, Users, X } from 'lucide-react';
+import { FlaskConical, GitBranch, Loader2, Users, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { CAPABILITY_TIERS, UI_COPY } from '@/lib/i18n';
 import type { Locale, PublicAgentTwinSummary } from '@/lib/types';
@@ -25,12 +25,14 @@ export function TeamRaceModal({
   const t = UI_COPY[locale];
   const [title, setTitle] = useState('');
   const [briefText, setBriefText] = useState('');
+  const [mode, setMode] = useState<'race' | 'orchestrate'>('race');
   const [autoExecute, setAutoExecute] = useState(true);
   const [launching, setLaunching] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
+    setMode('race');
     setError(null);
     setLaunching(false);
   }, [open]);
@@ -50,6 +52,7 @@ export function TeamRaceModal({
           title: title.trim(),
           briefText: briefText.trim(),
           twinIds: twins.map((tw) => tw.id),
+          mode,
           autoExecute,
           locale,
         }),
@@ -59,9 +62,13 @@ export function TeamRaceModal({
       setTitle('');
       setBriefText('');
       onNotify(
-        locale === 'zh'
-          ? `已创建多专家赛马 ${data.taskId}（${data.executedCount} 位专家已完成四段式交付）`
-          : `Created team race ${data.taskId} (${data.executedCount} twins completed 4-section drafts)`,
+        mode === 'orchestrate'
+          ? locale === 'zh'
+            ? `已创建 Orca 多专家 DAG ${data.taskId}（首层 ${data.executedCount} 个节点已就绪待审）`
+            : `Created Orca DAG ${data.taskId} (${data.executedCount} ready node(s) in REVIEW)`
+          : locale === 'zh'
+            ? `已创建多专家赛马 ${data.taskId}（${data.executedCount} 位专家已完成四段式交付）`
+            : `Created team race ${data.taskId} (${data.executedCount} twins completed 4-section drafts)`,
         'ok'
       );
       onLaunched(String(data.taskId));
@@ -117,6 +124,47 @@ export function TeamRaceModal({
                 </div>
               ))}
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setMode('race')}
+              className={`text-left rounded-xl border p-3 transition-colors space-y-1 ${
+                mode === 'race'
+                  ? 'border-amber-400/60 bg-amber-500/15'
+                  : 'border-slate-800 bg-[#0B101B] hover:border-slate-700'
+              }`}
+            >
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-200">
+                <FlaskConical className="w-3.5 h-3.5 text-amber-400" />
+                {locale === 'zh' ? '同题对抗赛马 (Race)' : 'Same-Task Race'}
+              </div>
+              <p className="text-[10px] text-slate-400">
+                {locale === 'zh'
+                  ? '全部专家并行独立作答四段式方案，适合红绿分歧 Diff 与终稿融合。'
+                  : 'All twins answer independently in parallel for Diff & Final Fusion.'}
+              </p>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('orchestrate')}
+              className={`text-left rounded-xl border p-3 transition-colors space-y-1 ${
+                mode === 'orchestrate'
+                  ? 'border-emerald-400/60 bg-emerald-500/15'
+                  : 'border-slate-800 bg-[#0B101B] hover:border-slate-700'
+              }`}
+            >
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-200">
+                <GitBranch className="w-3.5 h-3.5 text-emerald-400" />
+                {locale === 'zh' ? 'Orca 多专家 DAG 流水线' : 'Orca Coordinator DAG'}
+              </div>
+              <p className="text-[10px] text-slate-400">
+                {locale === 'zh'
+                  ? '按专家顺序构建串行依赖节点，每阶段人工 Approve 后接力执行。'
+                  : 'Chain selected twins as staged DAG nodes with human Approve gates.'}
+              </p>
+            </button>
           </div>
 
           <div>

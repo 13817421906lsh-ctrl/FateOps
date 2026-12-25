@@ -2,11 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { getAgentTwin } from './agent-twins';
 import { writeSlotDispatchFiles } from './bridge-engine';
+import { tickOrchestration, validateDagPlan } from './dag-scheduler';
 import {
   createTaskWorkspace,
   getTaskDir,
   readRoster,
   readTraitsDb,
+  saveOrchestrationPlan,
   saveTaskMeta,
   syncTaskFromDisk,
 } from './fs-store';
@@ -19,7 +21,7 @@ import {
 } from './i18n';
 import { executeTwinViaCoreOrUpstream, type TwinExecutorFn } from './marketplace-router';
 import { generateRubric } from './referee-engine';
-import type { AgentSlot, AgentTwinProfile, Locale } from './types';
+import type { AgentSlot, AgentTwinProfile, Locale, OrchestrationPlan, SubtaskNode } from './types';
 
 function hasFourSections(md: string): boolean {
   return (
@@ -107,6 +109,7 @@ export async function launchMultiTwinTeamRace(
     title: string;
     briefText: string;
     twinIds: string[];
+    mode?: 'race' | 'orchestrate';
     autoExecute?: boolean;
     locale?: Locale;
   },
@@ -114,7 +117,7 @@ export async function launchMultiTwinTeamRace(
     twinsRootDir?: string;
     executor?: TwinExecutorFn;
   } = {}
-): Promise<{ taskId: string; executedCount: number }> {
+): Promise<{ taskId: string; mode: 'race' | 'orchestrate'; executedCount: number }> {
   const title = input.title.trim();
   const briefText = input.briefText.trim();
   if (!title || !briefText) {
@@ -140,14 +143,92 @@ export async function launchMultiTwinTeamRace(
   });
 
   const locale: Locale = input.locale === 'en' ? 'en' : 'zh';
+  const taskMode: 'race' | 'orchestrate' = input.mode === 'orchestrate' ? 'orchestrate' : 'race';
   const { rubric } = await generateRubric(title, briefText);
   const meta = createTaskWorkspace({
     title,
     briefText,
-    mode: 'race',
+    mode: taskMode,
     slotCount: twins.length,
     rubric,
   });
+
+  if (taskMode === 'orchestrate') {
+    const now = new Date().toISOString();
+    const stageTemplates = [
+      {
+        title: '约束拆解与事实基线',
+        objective: (t: string, role: string) =>
+          `以「${role}」视角梳理「${t}」的核心目标、硬约束边界与关键待核查假设。`,
+      },
+      {
+        title: '核心方案与专业设计',
+        objective: (t: string, role: string) =>
+          `基于上游基线约束，以「${role}」视角输出「${t}」的核心执行方案、量化取舍与关键里程碑。`,
+      },
+      {
+        title: '交叉风控与红线审查',
+        objective: (t: string, role: string) =>
+          `基于上游方案，以「${role}」视角审查「${t}」的潜在盲区、二阶风险与合规红线。`,
+      },
+      {
+        title: '终局行动与验收清单',
+        objective: (t: string, role: string) =>
+          `整合上游结论，以「${role}」视角形成「${t}」可立即执行的验收清单与兜底预案。`,
+      },
+    ];
+
+    const subtasks: SubtaskNode[] = twins.map((twin, idx) => {
+      const tpl = stageTemplates[Math.min(idx, stageTemplates.length - 1)];
+      const profession = getProfessionLabel(twin.industryId, twin.professionId, locale);
+      return {
+        id: `st_${idx + 1}`,
+        title: `${tpl.title} · ${twin.name}`,
+        objective: tpl.objective(title, `${twin.name} / ${profession}`),
+        dependsOn: idx === 0 ? [] : [`st_${idx}`],
+        rubric: [
+          { id: 'R1', criterion: `基于「${profession}」视角完整覆盖本阶段目标并直接承接上游依赖`, weight: 'hard' },
+          { id: 'R2', criterion: '给出可验证的具体结论、风险边界或可执行下一步', weight: 'hard' },
+        ],
+        suggestedMbti: twin.currentMbti || 'INTJ',
+        twinId: twin.id,
+        twinName: twin.name,
+        status: 'queued',
+        attempt: 1,
+        revisionCount: 0,
+        maxRevisions: 2,
+        updatedAt: now,
+      };
+    });
+
+    const plan: OrchestrationPlan = {
+      taskId: meta.id,
+      schemaVersion: '0.3',
+      maxConcurrency: 3,
+      generatedAt: now,
+      updatedAt: now,
+      coordinatorNotes: `由人才库 ${twins.length} 位数字分身直连编排的 Orca 串行流水线（每阶段经人工 Approve 后自动解锁下一位分身）。`,
+      subtasks,
+      finalOutputReady: false,
+    };
+    validateDagPlan(plan);
+    await saveOrchestrationPlan(meta.id, plan);
+
+    let executedCount = 0;
+    if (input.autoExecute !== false) {
+      const tickRes = await tickOrchestration(meta.id, {
+        twinsRootDir: options.twinsRootDir,
+        twinExecutor: options.executor,
+      });
+      executedCount = tickRes.completedIds.length;
+    }
+
+    return {
+      taskId: meta.id,
+      mode: 'orchestrate',
+      executedCount,
+    };
+  }
 
   const traits = readTraitsDb();
   const usedMbtis = new Set<string>();
@@ -244,6 +325,7 @@ export async function launchMultiTwinTeamRace(
 
   return {
     taskId: meta.id,
+    mode: 'race',
     executedCount,
   };
 }

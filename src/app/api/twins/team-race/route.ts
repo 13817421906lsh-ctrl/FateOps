@@ -12,6 +12,7 @@ export async function POST(request: Request) {
       title?: string;
       briefText?: string;
       twinIds?: string[];
+      mode?: 'race' | 'orchestrate';
       autoExecute?: boolean;
       locale?: Locale;
     };
@@ -20,6 +21,7 @@ export async function POST(request: Request) {
       title: String(body.title ?? ''),
       briefText: String(body.briefText ?? ''),
       twinIds: Array.isArray(body.twinIds) ? body.twinIds : [],
+      mode: body.mode === 'orchestrate' ? 'orchestrate' : 'race',
       autoExecute: body.autoExecute !== false,
       locale: body.locale === 'en' ? 'en' : 'zh',
     });
@@ -29,6 +31,7 @@ export async function POST(request: Request) {
       {
         ok: true,
         taskId: result.taskId,
+        mode: result.mode,
         executedCount: result.executedCount,
         task,
       },

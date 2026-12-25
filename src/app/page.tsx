@@ -836,6 +836,7 @@ export default function FateOpsConsolePage() {
           task={taskDetail}
           engineStatus={engineStatus}
           providers={providers}
+          twins={twins}
           traits={traits}
           selectedSlotId={selectedSlotId}
           activeTab={activeTab}
@@ -956,6 +957,15 @@ export default function FateOpsConsolePage() {
         open={arenaOpen}
         onClose={() => setArenaOpen(false)}
         onLaunchCase={handleLaunchArenaCase}
+        onSelectTwin={(twinId) => {
+          const found = twins.find((tw) => tw.id === twinId);
+          if (found) {
+            setViewMode('talent');
+            setHiringTwin(found);
+          } else {
+            showToast(locale === 'zh' ? `未在当前列表找到分身：${twinId}` : `Twin not found: ${twinId}`, 'info');
+          }
+        }}
       />
 
       {/* Toast Notification */}
