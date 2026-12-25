@@ -6,7 +6,7 @@
 
 > *"Don't let human experience sit idle — turn real-world expertise into routable AI digital twins."*
 
-[Quick Start](#quick-start) · [How It Works](#two-sided-marketplace-loop) · [Privacy & IP Isolation](#privacy--ip-isolation) · [`.fatepkg` Guide](./docs/fatepkg-guide.md) · [Advanced Lab](#advanced-lab) · [Feature Map](./docs/feature-map.md) · [Roadmap](./ROADMAP.md)
+[Quick Start](#quick-start) · [How It Works](#two-sided-marketplace-loop) · [Privacy & IP Isolation](#privacy--ip-isolation) · [User Manual (中文)](./docs/user-manual.md) · [`.fatepkg` Guide](./docs/fatepkg-guide.md) · [Advanced Lab](#advanced-lab) · [Feature Map](./docs/feature-map.md) · [Roadmap](./ROADMAP.md)
 
 ## Screenshots
 
