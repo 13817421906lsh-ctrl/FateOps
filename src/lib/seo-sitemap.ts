@@ -1,13 +1,11 @@
 import type { MetadataRoute } from 'next';
 import { listAgentTwins } from './agent-twins';
-import { listArenaCases } from './arena-engine';
 import { getSiteBaseUrl } from './site-url';
 
 export interface BuildSitemapOptions {
   baseUrl?: string;
   twinsRootDir?: string;
   communityTwinsDir?: string;
-  arenaCasesDir?: string;
 }
 
 export function buildSitemapEntries(options: BuildSitemapOptions = {}): MetadataRoute.Sitemap {
@@ -39,16 +37,6 @@ export function buildSitemapEntries(options: BuildSitemapOptions = {}): Metadata
       lastModified: Number.isFinite(parsedDate) ? new Date(parsedDate) : now,
       changeFrequency: 'weekly',
       priority: twin.twinOrigin === 'community_pr' ? 0.9 : 0.75,
-    });
-  }
-
-  const arenaCases = listArenaCases(options.arenaCasesDir);
-  for (const c of arenaCases) {
-    entries.push({
-      url: `${base}/arena/${encodeURIComponent(c.id)}`,
-      lastModified: now,
-      changeFrequency: 'weekly',
-      priority: 0.85,
     });
   }
 

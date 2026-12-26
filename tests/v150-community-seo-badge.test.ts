@@ -9,9 +9,9 @@ import { loadCommunityTwins, validateCommunityTwinCard } from '../src/lib/commun
 import { DEMO_TWINS } from '../src/lib/demo-twins';
 import { buildSitemapEntries } from '../src/lib/seo-sitemap';
 
-describe('v1.5.0 community-twins, honest sample templates, SVG badges & SEO sitemap', () => {
-  it('marks all 4 built-in DEMO_TWINS as sample_template and preserves twinOrigin in PublicAgentTwinSummary', () => {
-    assert.equal(DEMO_TWINS.length, 4);
+describe('v2.0.0 community-twins, honest sample templates, SVG badges & SEO sitemap', () => {
+  it('marks all 5 built-in sample archetypes as sample_template and strips protected core', () => {
+    assert.equal(DEMO_TWINS.length, 5);
     for (const demo of DEMO_TWINS) {
       assert.equal(demo.twinOrigin, 'sample_template');
       const pub = toPublicTwinSummary(demo);
@@ -34,8 +34,8 @@ describe('v1.5.0 community-twins, honest sample templates, SVG badges & SEO site
           tagline: 'Zero-copy async Tokio & memory layout reviewer',
           visibility: 'public',
           sourceKind: 'external_endpoint',
-          industryId: 'software_security',
-          professionId: 'cloud_ai_sec',
+          industryId: 'ai_engineering',
+          professionId: 'ai_systems_engineer',
           capabilityLevel: 'L4',
           specialties: ['Rust', 'Tokio', 'Lock-Free'],
           persona: {
@@ -59,7 +59,6 @@ describe('v1.5.0 community-twins, honest sample templates, SVG badges & SEO site
         JSON.stringify(validCard, null, 2),
         'utf-8'
       );
-      // Template files prefixed with _ must be ignored by directory loader
       fs.writeFileSync(
         path.join(tmpDir, '_template.public-card.json'),
         JSON.stringify(validCard, null, 2),
@@ -72,7 +71,6 @@ describe('v1.5.0 community-twins, honest sample templates, SVG badges & SEO site
       assert.equal(loaded[0].twinOrigin, 'community_pr');
       assert.equal(loaded[0].isDemo, false);
       assert.equal(loaded[0].reviews.length, 0);
-      assert.equal(loaded[0].arenaVerification, null);
       assert.equal(loaded[0].communityMeta?.authorHandle, '@rust-expert');
 
       const all = listAgentTwins(
@@ -90,8 +88,8 @@ describe('v1.5.0 community-twins, honest sample templates, SVG badges & SEO site
       id: 'bad_twin_1',
       name: 'Leaky Twin',
       tagline: 'Should fail',
-      industryId: 'software_security',
-      professionId: 'cloud_ai_sec',
+      industryId: 'ai_engineering',
+      professionId: 'ai_systems_engineer',
       capabilityLevel: 'L4',
       systemInstructions: 'SECRET PROMPT',
     });
@@ -105,8 +103,8 @@ describe('v1.5.0 community-twins, honest sample templates, SVG badges & SEO site
         twinId: 'bad_twin_2',
         name: 'Upstream Leak',
         tagline: 'Has sk-live-secret1234567890 in tagline',
-        industryId: 'software_security',
-        professionId: 'cloud_ai_sec',
+        industryId: 'ai_engineering',
+        professionId: 'software_security',
         capabilityLevel: 'L3',
       },
       upstreamAuthToken: 'fo_lease_deadbeef12345678',
@@ -122,8 +120,8 @@ describe('v1.5.0 community-twins, honest sample templates, SVG badges & SEO site
         twinId: 'bad_twin_3',
         name: 'Sealed Not Allowed',
         tagline: 'Sealed cores cannot be submitted to community-twins',
-        industryId: 'software_security',
-        professionId: 'cloud_ai_sec',
+        industryId: 'ai_engineering',
+        professionId: 'software_security',
         capabilityLevel: 'L4',
       },
       encryptedCore: { ciphertextBase64: 'abc' },
@@ -148,20 +146,19 @@ describe('v1.5.0 community-twins, honest sample templates, SVG badges & SEO site
     }
   });
 
-  it('renders valid SVG badges with strict XML/XSS escaping', () => {
+  it('renders valid SVG badges with strict XML/XSS escaping and no Arena scoring label', () => {
     assert.equal(
       escapeXml('<script>"onload=alert(\'x\')&'),
       '&lt;script&gt;&quot;onload=alert(&#39;x&#39;)&amp;'
     );
 
-    const demoSummary = toPublicTwinSummary(DEMO_TWINS[1]);
-    const arenaSvg = renderTwinBadgeSvg(demoSummary);
-    assert.ok(arenaSvg.startsWith('<svg '));
-    assert.ok(arenaSvg.includes('Arena 100%'));
-    assert.ok(arenaSvg.includes('L4'));
+    const goldSvg = renderTwinBadgeSvg(toPublicTwinSummary(DEMO_TWINS[0]));
+    assert.ok(goldSvg.startsWith('<svg '));
+    assert.ok(goldSvg.includes('Gold ★'));
+    assert.equal(goldSvg.includes('Arena'), false);
 
     const xssTwin = {
-      ...toPublicTwinSummary(DEMO_TWINS[2]),
+      ...toPublicTwinSummary(DEMO_TWINS[3]),
       name: '<script>alert("xss")</script>',
     };
     const safeSvg = renderTwinBadgeSvg(xssTwin);
@@ -174,18 +171,17 @@ describe('v1.5.0 community-twins, honest sample templates, SVG badges & SEO site
     assert.ok(notFoundSvg.includes('&lt;img'));
   });
 
-  it('generates sitemap entries covering homepage, public twins, and all 5 industry Arena cases', () => {
+  it('generates sitemap entries covering homepage and all 5 sample twins with zero /arena/ routes', () => {
     const base = 'https://fate-ops.vercel.app';
     const entries = buildSitemapEntries({ baseUrl: base });
     const urls = entries.map((e) => e.url);
 
     assert.ok(urls.includes(`${base}/`));
-    assert.ok(urls.includes(`${base}/twins/demo_mep_principal`));
-    assert.ok(urls.includes(`${base}/twins/demo_cloud_sec_arch`));
-    assert.ok(urls.includes(`${base}/arena/cloud_ai_sec_01`));
-    assert.ok(urls.includes(`${base}/arena/mep_tender_boq_01`));
-    assert.ok(urls.includes(`${base}/arena/legal_saas_msa_01`));
-    assert.ok(urls.includes(`${base}/arena/global_gtm_plg_01`));
-    assert.ok(urls.includes(`${base}/arena/hardtech_equity_dd_01`));
+    assert.ok(urls.includes(`${base}/twins/sample_craft_product`));
+    assert.ok(urls.includes(`${base}/twins/sample_first_principles_eng`));
+    assert.ok(urls.includes(`${base}/twins/sample_inversion_sage`));
+    assert.ok(urls.includes(`${base}/twins/sample_leverage_thinker`));
+    assert.ok(urls.includes(`${base}/twins/sample_curious_physicist`));
+    assert.equal(urls.some((u) => u.includes('/arena/')), false);
   });
 });

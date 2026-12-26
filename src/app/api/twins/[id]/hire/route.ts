@@ -2,7 +2,10 @@ import { NextResponse } from 'next/server';
 import { getAgentTwin } from '@/lib/agent-twins';
 import { appendGatewayAuditEntry } from '@/lib/gateway-audit';
 import { checkTwinLease } from '@/lib/hire-gateway';
-import { executeTwinViaCoreOrUpstream } from '@/lib/marketplace-router';
+import {
+  executeTwinViaCoreOrUpstream,
+  formatConversationPrompt,
+} from '@/lib/marketplace-router';
 import type { Locale, TwinHireLeaseContext } from '@/lib/types';
 
 export const runtime = 'nodejs';
@@ -20,13 +23,17 @@ export async function POST(
 
     const body = (await req.json()) as {
       prompt?: string;
+      messages?: Array<{ role: string; content: string }>;
       locale?: Locale;
       clientScopeId?: string;
       leaseContext?: TwinHireLeaseContext;
     };
-    const prompt = String(body.prompt ?? '').trim();
+    const rawPrompt = String(body.prompt ?? '').trim();
+    const history = Array.isArray(body.messages) ? body.messages : [];
+    const prompt =
+      history.length > 0 ? formatConversationPrompt(history, rawPrompt || undefined) : rawPrompt;
     if (!prompt) {
-      return NextResponse.json({ error: 'prompt is required' }, { status: 400 });
+      return NextResponse.json({ error: 'prompt or messages is required' }, { status: 400 });
     }
     const locale: Locale = body.locale === 'en' ? 'en' : 'zh';
     const startedAt = Date.now();

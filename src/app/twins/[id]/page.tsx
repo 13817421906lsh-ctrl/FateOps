@@ -5,9 +5,8 @@ import {
   ArrowLeft,
   Award,
   Briefcase,
-  FlaskConical,
   Globe,
-  ShieldCheck,
+  MessageSquare,
   Sparkles,
   Star,
   Terminal,
@@ -134,9 +133,9 @@ export default async function PublicTwinCardPage({
             <strong className="font-semibold text-amber-200">
               框架示例模板 / Sample Template：
             </strong>{' '}
-            本角色为 FateOps 内置开源示例模板，用于演示动态人设、Arena 盲测与 OpenAI/SSE 租约路由机制，并非真实行业专家。
+            本角色为基于公开思维模型提炼并匿名化的 FateOps 示例模板，用于演示多轮对话、圆桌碰撞与 OpenAI/SSE 租约路由机制，并非真实人物本人。
             <span className="block text-amber-200/80 mt-0.5">
-              Built-in open-source template demonstrating FateOps routing, dynamic persona, and lease mechanics — not a live human expert.
+              Anonymized archetype inspired by public mental models — showcases dialogue, Roundtable collisions, and lease routing, not a real person.
             </span>
           </div>
         )}
@@ -260,49 +259,24 @@ export default async function PublicTwinCardPage({
 
           <section className="rounded-xl border border-slate-800 bg-[#0E1420] p-5 space-y-3">
             <h2 className="text-xs font-mono uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              客观验真与口碑 / Arena &amp; Ratings
+              <MessageSquare className="w-3.5 h-3.5" />
+              真实口碑与社区来源 / Ratings &amp; Origin
             </h2>
-            {twin.arenaVerification ? (
-              <div className="rounded-lg border border-emerald-500/35 bg-emerald-950/20 p-3.5 space-y-2 text-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-emerald-200">
-                    {twin.arenaVerification.caseTitle}
-                  </span>
-                  <span className="font-mono font-bold text-emerald-300">
-                    {Math.round(twin.arenaVerification.passRate * 100)}%
-                  </span>
-                </div>
-                <div className="text-[11px] font-mono text-slate-300">
-                  Passed {twin.arenaVerification.passedCount}/{twin.arenaVerification.totalChecks} ·
-                  Net Gain {twin.arenaVerification.netGainVsBaseline >= 0 ? '+' : ''}
-                  {Math.round(twin.arenaVerification.netGainVsBaseline * 100)}% ·{' '}
-                  {twin.arenaVerification.falsePositiveCount} FP
-                </div>
-                <Link
-                  href={`/arena/${encodeURIComponent(twin.arenaVerification.caseId)}`}
-                  className="inline-flex items-center gap-1 text-[11px] text-sky-300 hover:underline"
-                >
-                  <FlaskConical className="w-3 h-3" />
-                  查看对应 Arena 基准题库 / View Arena Benchmark
-                </Link>
-              </div>
-            ) : (
-              <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-3.5 text-xs text-slate-400">
-                尚未记录 Arena 客观盲测成绩。可在工作台一键运行 5 大行业基准测试。
-              </div>
-            )}
 
             <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-3.5 text-xs flex items-center justify-between">
-              <span className="text-slate-400">雇主口碑 / Employer Rating</span>
+              <span className="text-slate-400">真实使用者口碑 / User Rating</span>
               {twin.stats.employerRatingAvg !== null ? (
                 <span className="inline-flex items-center gap-1 font-mono text-amber-300 font-semibold">
                   <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
                   {twin.stats.employerRatingAvg.toFixed(2)} ({twin.stats.employerReviewCount})
                 </span>
               ) : (
-                <span className="text-slate-500 font-mono">No employer ratings yet</span>
+                <span className="text-slate-500 font-mono">No user ratings yet</span>
               )}
+            </div>
+
+            <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-3.5 text-xs text-slate-400 leading-relaxed">
+              无 AI 裁判打分——你可以在工作台直接与该分身展开 1对1 多轮对话，或拉进无裁判圆桌与多位分身碰撞灵感。
             </div>
 
             {twin.communityMeta && (

@@ -1,5 +1,4 @@
 import crypto from 'node:crypto';
-import { assembleBundlePrompt } from './agent-bundle';
 import { assembleTwinSystemPrompt, getAgentTwin } from './agent-twins';
 import { appendGatewayAuditEntry, GATEWAY_AUDIT_FILE_PATH } from './gateway-audit';
 import {
@@ -34,11 +33,31 @@ export type TwinExecutorFn = (
   invocation: AgentInvocation
 ) => Promise<AgentRunResult>;
 
+export function formatConversationPrompt(
+  messages: Array<{ role: string; content: string }>,
+  latestPrompt?: string
+): string {
+  const cleanHistory = messages
+    .filter((m) => m && typeof m.content === 'string' && m.content.trim().length > 0)
+    .map((m) => {
+      const role = m.role === 'assistant' ? 'Assistant' : m.role === 'system' ? 'System' : 'User';
+      return `[${role}]: ${m.content.trim()}`;
+    });
+
+  const cleanLatest = (latestPrompt ?? '').trim();
+  if (cleanHistory.length === 0) {
+    return cleanLatest;
+  }
+  if (cleanLatest) {
+    return `${cleanHistory.join('\n\n')}\n\n[User]: ${cleanLatest}`;
+  }
+  return cleanHistory.join('\n\n');
+}
+
 export function buildLocalPreviewDeliverable(
   twin: AgentTwinProfile,
   prompt: string,
-  locale: Locale,
-  bundleSummary?: string
+  locale: Locale
 ): string {
   const tier = CAPABILITY_TIERS[twin.capabilityLevel]?.[locale] ?? twin.capabilityLevel;
   const industry = getIndustryLabel(twin.industryId, locale);
@@ -53,53 +72,40 @@ export function buildLocalPreviewDeliverable(
   ]
     .filter(Boolean)
     .join(' · ');
+  const focusTags = twin.specialties.slice(0, 4).join(locale === 'zh' ? '、' : ', ');
+  const isRoundtable = /圆桌|Roundtable/i.test(prompt);
+  const promptSnippet = prompt.length > 260 ? `${prompt.slice(0, 260)}…` : prompt;
 
   if (locale === 'zh') {
     const lines = [
-      `# ${twin.name}（${twin.tagline}）— 本地预览交付`,
+      `### ${twin.name}`,
+      `> 本地演练预览（未绑定在线 LLM，可在右上角 **执行器 / Agents** 配置真实模型 Key）。基于「${tier} · ${industry} / ${profession}」${personaSummary ? `· ${personaSummary}` : ''} 生成。`,
       '',
-      `> 当前分身未绑定在线执行器（或对应 Provider 未启用），以下为基于「${tier} · ${industry} / ${profession}」及「${personaSummary || '动态人设'}」生成的结构化预览回复。可在右上角 **执行器 / Agents** 抽屉中配置 OpenAI / DeepSeek / Claude 兼容接口以启用真实模型执行。`,
+      isRoundtable
+        ? `**我的圆桌立场（${focusTags || profession}）**`
+        : `**核心回应视角（${focusTags || profession}）**`,
+      `- **我看到的真问题**：围绕「${promptSnippet}」，与其先补功能或写长文档，不如先问清哪条前提一旦错位就会让整个方案归零。`,
+      `- **我最担心的盲区**：大家往往高估“看起来完整”的安慰剂动作，却低估了核心假设失真、体验拖沓或激励错配带来的二阶后果。`,
+      `- **建议立刻验证的一步**：挑出最锋利的 1 条判断，用最小代价在真实用户或真实场景里做一次反证实验（1 周内拿到明确对错信号）。`,
       '',
-      '## 1. 任务拆解与核心判断',
-      `- **收到需求**：${prompt}`,
-      `- **专业视角**：基于 ${profession}（${tier}）的行业经验与风险边界，建议先明确可验收的交付标准与关键约束，避免泛化描述。`,
-      `- **人设风格**：以 ${twin.currentMbti || '动态'} 决策风格结合「${stage || '当前职业阶段'}」心智模型推进——先抓主要矛盾与结构性风险，再给出可执行清单。`,
-      '',
-      '## 2. 建议执行路径',
-      '1. **基线核验**：盘点现有输入材料、关键指标与边界条件，列出 3 条最易踩坑的假设。',
-      '2. **方案与权衡**：输出主推荐方案及 1 个备选路径，量化成本、周期与风险敞口。',
-      '3. **交付验收清单**：形成可复核的检查项（含责任人、截止节点与回滚/兜底措施）。',
-      '',
-      '## 3. 风险提示与下一步',
-      '- 请核对上述前提是否与你的实际业务约束一致；如需接入真实大模型深度推理，请编辑本分身并绑定已启用的执行器。',
+      `_人设表达注记：以 ${twin.currentMbti || '动态'} 风格结合「${stage || '当前阶段'}」心智模型回应；接入真实大模型后将完整释放其深层思维模型。_`,
     ];
-    if (bundleSummary) {
-      lines.push('', `> 已挂载受保护知识包内核：${bundleSummary}`);
-    }
     return lines.join('\n');
   }
 
   const lines = [
-    `# ${twin.name} (${twin.tagline}) — Local Preview Deliverable`,
+    `### ${twin.name}`,
+    `> Local preview (no live LLM provider bound yet — configure one in **Agents** for full reasoning). Shaped by **${tier}** (${industry} / ${profession})${personaSummary ? ` · ${personaSummary}` : ''}.`,
     '',
-    `> This twin is not bound to an active LLM provider yet. Below is a structured local preview reflecting the **${tier}** (${industry} / ${profession}) methodology and dynamic persona (**${personaSummary || 'Dynamic Persona'}**). Configure a provider in the top-right **Agents** drawer to enable live model execution.`,
+    isRoundtable
+      ? `**Roundtable Stance (${focusTags || profession})**`
+      : `**Core Perspective (${focusTags || profession})**`,
+    `- **The real question**: Looking at "${promptSnippet}", strip away surface complexity first—identify the single premise that collapses the entire plan if wrong.`,
+    `- **Likely blind spot**: Teams routinely mistake polished process for leverage, underestimating incentive mismatches and second-order drag.`,
+    `- **Smallest falsifiable test**: Pick the sharpest claim and test it against reality within 7 days so evidence—not debate—decides.`,
     '',
-    '## 1. Scoping & Executive Framing',
-    `- **Request**: ${prompt}`,
-    `- **Domain Lens**: Applying ${profession} (${tier}) standards—anchor acceptance criteria, constraints, and verifiable evidence before drafting.`,
-    `- **Persona Lens**: Operating with a **${twin.currentMbti || 'adaptive'}** decision profile at the **${stage || 'current'}** stage—prioritizing structural trade-offs and actionable clarity.`,
-    '',
-    '## 2. Recommended Execution Plan',
-    '1. **Baseline Audit**: Verify current inputs, quantitative baselines, and top 3 failure assumptions.',
-    '2. **Primary vs. Fallback Options**: Present a primary recommendation with explicit cost, timeline, and risk boundaries.',
-    '3. **Verification Checklist**: Deliver concrete sign-off criteria with owners, milestones, and rollback guards.',
-    '',
-    '## 3. Risks & Next Step',
-    '- Confirm the operating constraints above; bind an enabled provider on this twin to run full live reasoning.',
+    `_Persona lens: ${twin.currentMbti || 'adaptive'} · ${stage || 'current stage'}. Bind a live API key in Agents to unlock the twin's full distilled mental models._`,
   ];
-  if (bundleSummary) {
-    lines.push('', `> Protected bundle core bound: ${bundleSummary}`);
-  }
   return lines.join('\n');
 }
 
@@ -147,21 +153,7 @@ export async function executeTwinViaCoreOrUpstream(
   } = {}
 ): Promise<TwinExecutionOutcome> {
   const runExec = options.executor ?? executeAgent;
-  let baseSystemPrompt = assembleTwinSystemPrompt(twin, locale);
-  let bundleSummary: string | undefined;
-
-  if (twin.bundleId) {
-    try {
-      const assembled = assembleBundlePrompt(twin.bundleId, options.clientScopeId);
-      if (assembled.systemPrompt) {
-        baseSystemPrompt = `${baseSystemPrompt}\n\n---\n\n${assembled.systemPrompt}`;
-        bundleSummary = `${twin.bundleId} (${assembled.referenceFilesIncluded.length} refs)`;
-      }
-    } catch {
-      // Optional bundle may not exist locally
-    }
-  }
-
+  const baseSystemPrompt = assembleTwinSystemPrompt(twin, locale);
   const guardedSystemPrompt = wrapWithAntiExtractionGuard(baseSystemPrompt, locale);
 
   const applyLeakGuard = (rawContent: string) => {
@@ -221,7 +213,7 @@ export async function executeTwinViaCoreOrUpstream(
 
   // Priority 3: Local preview fallback
   return {
-    content: buildLocalPreviewDeliverable(twin, prompt, locale, bundleSummary),
+    content: buildLocalPreviewDeliverable(twin, prompt, locale),
     adapterKind: 'local_preview',
     leakBlocked: false,
   };

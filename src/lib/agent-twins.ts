@@ -2,7 +2,6 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { assembleBundlePrompt, BUNDLES_DIR } from './agent-bundle';
 import { loadCommunityTwins } from './community-twins';
 import { DEMO_TWINS } from './demo-twins';
 import {
@@ -453,10 +452,9 @@ async function saveTwinRecord(twin: AgentTwinProfile, twinsRootDir = TWINS_DIR):
 
 export async function upsertAgentTwin(
   input: UpsertTwinInput,
-  options: { twinsRootDir?: string; bundlesRootDir?: string; referenceDate?: Date } = {}
+  options: { twinsRootDir?: string; referenceDate?: Date } = {}
 ): Promise<AgentTwinProfile> {
   const root = options.twinsRootDir ?? TWINS_DIR;
-  const bundlesRoot = options.bundlesRootDir ?? BUNDLES_DIR;
   const now = new Date().toISOString();
   const id = input.id?.trim()
     ? assertSafeTwinId(input.id)
@@ -519,17 +517,8 @@ export async function upsertAgentTwin(
     resolvedInstructions = resolvedInstructions
       ? `${resolvedInstructions}\n\n---\n\n${rawDistilledMd}`
       : rawDistilledMd;
-  } else if (resolvedSourceKind === 'distilled_bundle') {
-    if (!normalizedBundleId) {
-      throw new Error('导入蒸馏分身时必须指定有效的 bundleId。');
-    }
-    const assembled = assembleBundlePrompt(normalizedBundleId, undefined, {
-      bundlesRootDir: bundlesRoot,
-    });
-    const bundleCoreNote = `[Distilled Bundle Core Bound: ${assembled.bundleId} · sha256=${assembled.checksumSha256.slice(0, 12)}]`;
-    resolvedInstructions = resolvedInstructions
-      ? `${bundleCoreNote}\n\n${resolvedInstructions}`
-      : `${bundleCoreNote}\n\n${assembled.systemPrompt}`;
+  } else if (resolvedSourceKind === 'distilled_bundle' && !resolvedInstructions && !existing?.systemInstructions) {
+    resolvedInstructions = `[Legacy Bundle Reference: ${normalizedBundleId ?? 'unknown'}]`;
   }
 
   if (!resolvedInstructions && existing?.systemInstructions) {

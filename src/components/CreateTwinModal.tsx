@@ -1,6 +1,6 @@
 'use client';
 
-import { Activity, CheckCircle2, FileText, Link2, Loader2, Package, ShieldCheck, Sparkles, Upload, X, XCircle } from 'lucide-react';
+import { Activity, CheckCircle2, Link2, Loader2, ShieldCheck, Sparkles, Upload, X, XCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
   AGE_STAGES,
@@ -12,7 +12,6 @@ import {
   ZODIAC_OPTIONS,
 } from '@/lib/i18n';
 import type {
-  AgentBundleSummary,
   AgentTwinProfile,
   Locale,
   PublicAgentTwinSummary,
@@ -76,8 +75,6 @@ export function CreateTwinModal({
   const t = UI_COPY[locale];
 
   const [channelMode, setChannelMode] = useState<'in_app' | 'import' | 'external'>('in_app');
-  const [importMethod, setImportMethod] = useState<'distilled_bundle' | 'distilled_skill_md'>('distilled_skill_md');
-  const [bundles, setBundles] = useState<AgentBundleSummary[]>([]);
   const [distilledSkillMd, setDistilledSkillMd] = useState('');
   const [uploadedFileName, setUploadedFileName] = useState('');
 
@@ -127,16 +124,6 @@ export function CreateTwinModal({
     setProbing(false);
     setDistilledSkillMd('');
     setUploadedFileName('');
-
-    // Fetch local Agent Bundles for the distilled import channel
-    fetch('/api/bundles', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : { bundles: [] }))
-      .then((d: { bundles?: AgentBundleSummary[] }) => {
-        if (!cancelled) setBundles(d.bundles ?? []);
-      })
-      .catch(() => {
-        if (!cancelled) setBundles([]);
-      });
 
     if (editingTwin) {
       setChannelMode(editingTwin.sourceKind === 'external_endpoint' ? 'external' : 'in_app');
@@ -190,7 +177,6 @@ export function CreateTwinModal({
         });
     } else {
       setChannelMode('in_app');
-      setImportMethod('distilled_skill_md');
       setUpstreamProtocol('openai_compatible');
       setUpstreamEndpointUrl('');
       setUpstreamModel('');
@@ -225,7 +211,6 @@ export function CreateTwinModal({
   if (!open) return null;
 
   const activeIndustry = INDUSTRIES.find((i) => i.id === industryId) ?? INDUSTRIES[0];
-  const validBundles = bundles.filter((b) => b.valid);
 
   const handleBirthdayChange = (val: string) => {
     setBirthday(val);
@@ -305,7 +290,7 @@ export function CreateTwinModal({
         channelMode === 'external'
           ? 'external_endpoint'
           : channelMode === 'import'
-            ? importMethod
+            ? 'distilled_skill_md'
             : editingTwin?.sourceKind ?? 'in_app';
 
       const res = await fetch('/api/twins', {
@@ -326,9 +311,7 @@ export function CreateTwinModal({
             .filter(Boolean),
           systemInstructions: systemInstructions.trim() || undefined,
           distilledSkillMd:
-            channelMode === 'import' && importMethod === 'distilled_skill_md'
-              ? distilledSkillMd.trim()
-              : undefined,
+            channelMode === 'import' ? distilledSkillMd.trim() : undefined,
           providerId: providerId || undefined,
           bundleId: bundleId.trim() || undefined,
           upstreamEndpointUrl:
@@ -531,101 +514,34 @@ export function CreateTwinModal({
             </section>
           )}
 
-          {/* Distilled Import Panel */}
+          {/* Distilled SKILL.md Import Panel */}
           {channelMode === 'import' && !editingTwin && (
             <section className="rounded-xl border border-emerald-500/30 bg-[#0A111C] p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-mono uppercase tracking-wider text-emerald-300">
-                  {t.importSourceLabel}
-                </span>
-                <div className="inline-flex rounded-lg bg-slate-900 border border-slate-800 p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setImportMethod('distilled_skill_md')}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] transition-colors ${
-                      importMethod === 'distilled_skill_md'
-                        ? 'bg-emerald-500/20 text-emerald-200'
-                        : 'text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    <FileText className="w-3 h-3" />
-                    {t.importFromSkillMd}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setImportMethod('distilled_bundle')}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] transition-colors ${
-                      importMethod === 'distilled_bundle'
-                        ? 'bg-emerald-500/20 text-emerald-200'
-                        : 'text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    <Package className="w-3 h-3" />
-                    {t.importFromBundle}
-                  </button>
-                </div>
-              </div>
-
-              {importMethod === 'distilled_bundle' ? (
-                <div className="space-y-2">
-                  <label className="block text-xs text-slate-300">{t.selectBundleLabel}</label>
-                  {validBundles.length > 0 ? (
-                    <select
-                      required
-                      value={bundleId}
-                      onChange={(e) => {
-                        const selectedId = e.target.value;
-                        setBundleId(selectedId);
-                        const match = validBundles.find((b) => b.manifest.id === selectedId);
-                        if (match && !name.trim()) {
-                          setName(match.manifest.displayName || match.manifest.id);
-                        }
-                        if (match && !tagline.trim() && match.manifest.description) {
-                          setTagline(match.manifest.description);
-                        }
-                      }}
-                      className="w-full rounded-lg bg-[#090D14] border border-slate-700 px-3 py-1.5 text-xs text-slate-100"
-                    >
-                      <option value="">--</option>
-                      {validBundles.map((b) => (
-                        <option key={b.manifest.id} value={b.manifest.id}>
-                          {b.manifest.displayName || b.manifest.id} ({b.manifest.id} · v{b.manifest.version})
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <p className="text-xs text-amber-300/90">{t.noBundlesFound}</p>
-                  )}
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 cursor-pointer">
-                      <Upload className="w-3.5 h-3.5 text-emerald-300" />
-                      {t.uploadSkillMdBtn}
-                      <input
-                        type="file"
-                        accept=".md,.txt,text/markdown"
-                        onChange={handleSkillFileUpload}
-                        className="hidden"
-                      />
-                    </label>
-                    {uploadedFileName && (
-                      <span className="text-[11px] font-mono text-emerald-300 truncate">
-                        {uploadedFileName}
-                      </span>
-                    )}
-                  </div>
-                  <textarea
-                    required
-                    rows={4}
-                    value={distilledSkillMd}
-                    onChange={(e) => setDistilledSkillMd(e.target.value)}
-                    placeholder={t.skillMdPlaceholder}
-                    className="w-full rounded-lg bg-[#090D14] border border-slate-700 px-3 py-2 text-xs font-mono text-slate-100"
+              <div className="flex items-center justify-between gap-2">
+                <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 cursor-pointer">
+                  <Upload className="w-3.5 h-3.5 text-emerald-300" />
+                  {t.uploadSkillMdBtn}
+                  <input
+                    type="file"
+                    accept=".md,.txt,text/markdown"
+                    onChange={handleSkillFileUpload}
+                    className="hidden"
                   />
-                </div>
-              )}
+                </label>
+                {uploadedFileName && (
+                  <span className="text-[11px] font-mono text-emerald-300 truncate">
+                    {uploadedFileName}
+                  </span>
+                )}
+              </div>
+              <textarea
+                required
+                rows={4}
+                value={distilledSkillMd}
+                onChange={(e) => setDistilledSkillMd(e.target.value)}
+                placeholder={t.skillMdPlaceholder}
+                className="w-full rounded-lg bg-[#090D14] border border-slate-700 px-3 py-2 text-xs font-mono text-slate-100"
+              />
             </section>
           )}
 
@@ -867,14 +783,6 @@ export function CreateTwinModal({
                 <input
                   value={bazi}
                   onChange={(e) => setBazi(e.target.value)}
-                  className="w-full rounded-lg bg-[#090D14] border border-slate-700 px-2.5 py-1.5 text-xs text-slate-100"
-                />
-              </div>
-              <div>
-                <label className="block text-xs text-slate-300 mb-1">{t.fieldBundle}</label>
-                <input
-                  value={bundleId}
-                  onChange={(e) => setBundleId(e.target.value)}
                   className="w-full rounded-lg bg-[#090D14] border border-slate-700 px-2.5 py-1.5 text-xs text-slate-100"
                 />
               </div>

@@ -3,7 +3,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
-import { computeBlueprintChecksum } from '../src/lib/agent-bundle';
 import {
   exportManifestPreview,
   toPublicTwinSummary,
@@ -66,62 +65,35 @@ describe('hire-gateway and public/core isolation (v1.0.1)', () => {
     }
   });
 
-  it('distilled bundle import binds protected core without exposing raw blueprint text in public summary', async () => {
+  it('distilled SKILL.md import stores protected core without exposing raw text in public summary', async () => {
     const twinsRoot = makeTempDir('fateops-twins-');
-    const bundlesRoot = makeTempDir('fateops-bundles-');
     try {
-      const bundleId = 'distilled_sec_auditor';
-      const bundleDir = path.join(bundlesRoot, bundleId);
-      fs.mkdirSync(path.join(bundleDir, 'blueprint'), { recursive: true });
-      const rawBlueprint = '# Distilled Blueprint\nPRIVATE_BLUEPRINT_WATERMARK_9941: Enforce zero-trust IAM boundaries.';
-      fs.writeFileSync(path.join(bundleDir, 'blueprint', 'SKILL.md'), rawBlueprint, 'utf-8');
-      const checksum = computeBlueprintChecksum(path.join(bundleDir, 'blueprint'));
-      fs.writeFileSync(
-        path.join(bundleDir, 'bundle.json'),
-        JSON.stringify(
-          {
-            schemaVersion: '1.0',
-            id: bundleId,
-            version: '1.0.0',
-            authorAlias: 'sec_expert',
-            license: 'proprietary',
-            cognitiveTags: ['INTJ'],
-            entrypointSkill: 'SKILL.md',
-            checksumSha256: checksum,
-          },
-          null,
-          2
-        ),
-        'utf-8'
-      );
-
+      const rawSkill = '# Distilled Skill\nPRIVATE_SKILL_WATERMARK_9941: Enforce zero-trust IAM boundaries.';
       const imported = await upsertAgentTwin(
         {
-          id: 'twin_from_bundle',
+          id: 'twin_from_skill',
           name: 'Imported Sec Architect',
-          tagline: 'Distilled cloud security auditor',
+          tagline: 'Distilled cloud security advisor',
           visibility: 'public',
-          sourceKind: 'distilled_bundle',
-          bundleId,
-          industryId: 'software_security',
-          professionId: 'cloud_ai_sec',
+          sourceKind: 'distilled_skill_md',
+          distilledSkillMd: rawSkill,
+          industryId: 'ai_engineering',
+          professionId: 'software_security',
           capabilityLevel: 'L4',
           age: 36,
           currentMbti: 'INTJ',
         },
-        { twinsRootDir: twinsRoot, bundlesRootDir: bundlesRoot }
+        { twinsRootDir: twinsRoot }
       );
 
-      assert.equal(imported.sourceKind, 'distilled_bundle');
-      assert.ok(imported.systemInstructions.includes('PRIVATE_BLUEPRINT_WATERMARK_9941'));
+      assert.equal(imported.sourceKind, 'distilled_skill_md');
+      assert.ok(imported.systemInstructions.includes('PRIVATE_SKILL_WATERMARK_9941'));
 
       const pub = toPublicTwinSummary(imported);
       assert.equal(pub.hasProtectedCore, true);
-      assert.equal(pub.hasBundleAttached, true);
-      assert.equal(JSON.stringify(pub).includes('PRIVATE_BLUEPRINT_WATERMARK_9941'), false);
+      assert.equal(JSON.stringify(pub).includes('PRIVATE_SKILL_WATERMARK_9941'), false);
     } finally {
       fs.rmSync(twinsRoot, { recursive: true, force: true });
-      fs.rmSync(bundlesRoot, { recursive: true, force: true });
     }
   });
 

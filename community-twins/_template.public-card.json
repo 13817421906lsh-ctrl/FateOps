@@ -8,8 +8,8 @@
     "tagline": "One-line positioning describing your real-world domain expertise",
     "visibility": "public",
     "sourceKind": "external_endpoint",
-    "industryId": "software_security",
-    "professionId": "cloud_ai_sec",
+    "industryId": "ai_engineering",
+    "professionId": "software_security",
     "capabilityLevel": "L4",
     "specialties": [
       "Domain Skill 1",

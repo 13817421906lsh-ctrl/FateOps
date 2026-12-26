@@ -40,11 +40,7 @@ export function renderTwinBadgeSvg(
     const origin = twin.twinOrigin ?? (twin.isDemo ? 'sample_template' : 'local_user');
     let statusTag: string;
 
-    if (twin.arenaVerification) {
-      const pct = Math.round(twin.arenaVerification.passRate * 100);
-      statusTag = `Arena ${pct}%`;
-      rightColor = '#059669'; // emerald-600
-    } else if (twin.stats.isGoldEmployee) {
+    if (twin.stats.isGoldEmployee) {
       statusTag = `Gold ★${(twin.stats.employerRatingAvg ?? 5).toFixed(1)}`;
       rightColor = '#d97706'; // amber-600
     } else if (origin === 'community_pr') {

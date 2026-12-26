@@ -178,14 +178,14 @@ describe('agent-twins (v1.0-pivot)', () => {
 
     const demoMatch = listAgentTwins(
       {
-        industry: 'software_security',
+        industry: 'ai_engineering',
         mbti: 'INTJ',
-        zodiac: 'scorpio',
-        minAge: 30,
-        maxAge: 40,
+        zodiac: 'cancer',
+        minAge: 50,
+        maxAge: 60,
       },
       { twinsRootDir: TMP_TWINS_DIR, includeDemo: true }
     );
-    assert.ok(demoMatch.some((t) => t.id === 'demo_cloud_sec_arch'));
+    assert.ok(demoMatch.some((t) => t.id === 'sample_first_principles_eng'));
   });
 });

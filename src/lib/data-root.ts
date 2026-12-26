@@ -3,7 +3,7 @@ import path from 'node:path';
 
 // Vercel serverless: code dir is read-only (EROFS). Redirect writable data to /tmp,
 // seeding it once per instance from the bundled read-only copies. Local dev unchanged.
-const SEED_DIRS = ['roster', 'config', 'arena', 'workspaces', 'community-roster', 'community-twins'];
+const SEED_DIRS = ['roster', 'config', 'community-twins'];
 
 function resolveDataRoot(): string {
   if (!process.env.VERCEL) return process.cwd();

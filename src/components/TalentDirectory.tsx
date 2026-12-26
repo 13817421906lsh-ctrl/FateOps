@@ -6,14 +6,12 @@ import {
   Check,
   ExternalLink,
   Filter,
-  FlaskConical,
+  MessageSquare,
   Package,
   Pencil,
   Plus,
   RotateCcw,
   Search,
-  Send,
-  ShieldCheck,
   Sparkles,
   Star,
 } from 'lucide-react';
@@ -45,7 +43,7 @@ interface TalentDirectoryProps {
   onCreateTwin: () => void;
   onImportPackage?: () => void;
   onExportTwin?: (twin: PublicAgentTwinSummary) => void;
-  onLaunchTeamRace?: (twins: PublicAgentTwinSummary[]) => void;
+  onLaunchRoundtable?: (twins: PublicAgentTwinSummary[]) => void;
   onEditTwin: (twin: PublicAgentTwinSummary) => void;
   onHireTwin: (twin: PublicAgentTwinSummary) => void;
 }
@@ -57,7 +55,7 @@ export function TalentDirectory({
   onCreateTwin,
   onImportPackage,
   onExportTwin,
-  onLaunchTeamRace,
+  onLaunchRoundtable,
   onEditTwin,
   onHireTwin,
 }: TalentDirectoryProps) {
@@ -67,7 +65,6 @@ export function TalentDirectory({
   const [profession, setProfession] = useState('');
   const [level, setLevel] = useState<TwinCapabilityLevel | ''>('');
   const [goldOnly, setGoldOnly] = useState(false);
-  const [arenaOnly, setArenaOnly] = useState(false);
   const [teamIds, setTeamIds] = useState<string[]>([]);
   const [mbti, setMbti] = useState('');
   const [zodiac, setZodiac] = useState('');
@@ -94,7 +91,6 @@ export function TalentDirectory({
       if (profession && tw.professionId !== profession) return false;
       if (level && tw.capabilityLevel !== level) return false;
       if (goldOnly && !tw.stats.isGoldEmployee) return false;
-      if (arenaOnly && !tw.arenaVerification) return false;
       if (mbti && (tw.currentMbti ?? '').toUpperCase() !== mbti) return false;
       if (zodiac && (tw.zodiac ?? '').toLowerCase() !== zodiac) return false;
       if (bloodType && tw.bloodType !== bloodType) return false;
@@ -120,7 +116,7 @@ export function TalentDirectory({
       }
       return true;
     });
-  }, [twins, industry, profession, level, goldOnly, arenaOnly, mbti, zodiac, bloodType, minAge, maxAge, query, locale]);
+  }, [twins, industry, profession, level, goldOnly, mbti, zodiac, bloodType, minAge, maxAge, query, locale]);
 
   const selectedTeamTwins = useMemo(
     () => teamIds.map((id) => twins.find((tw) => tw.id === id)).filter((tw): tw is PublicAgentTwinSummary => Boolean(tw)),
@@ -140,7 +136,6 @@ export function TalentDirectory({
     setProfession('');
     setLevel('');
     setGoldOnly(false);
-    setArenaOnly(false);
     setMbti('');
     setZodiac('');
     setBloodType('');
@@ -185,7 +180,7 @@ export function TalentDirectory({
           </button>
         )}
 
-        {/* Gold & Arena Toggles */}
+        {/* Gold Toggle */}
         <div className="space-y-2">
           <label className="flex items-center justify-between px-3 py-2 rounded-lg border border-amber-500/30 bg-amber-500/10 cursor-pointer">
             <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-200">
@@ -197,18 +192,6 @@ export function TalentDirectory({
               checked={goldOnly}
               onChange={(e) => setGoldOnly(e.target.checked)}
               className="accent-amber-400"
-            />
-          </label>
-          <label className="flex items-center justify-between px-3 py-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 cursor-pointer">
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-200">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-              {t.arenaVerifiedOnly}
-            </span>
-            <input
-              type="checkbox"
-              checked={arenaOnly}
-              onChange={(e) => setArenaOnly(e.target.checked)}
-              className="accent-emerald-400"
             />
           </label>
         </div>
@@ -394,19 +377,6 @@ export function TalentDirectory({
                           {t.goldBadge}
                         </span>
                       )}
-                      {twin.arenaVerification && (
-                        <span
-                          title={`${twin.arenaVerification.caseTitle} · SHA-256: ${twin.arenaVerification.resultHash.slice(0, 12)}`}
-                          className="inline-flex items-center gap-1 text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-200 border border-emerald-400/45"
-                        >
-                          <ShieldCheck className="w-3 h-3 text-emerald-400" />
-                          {t.arenaBadgePrefix}{' '}
-                          {Math.round(twin.arenaVerification.passRate * 100)}% (
-                          {twin.arenaVerification.netGainVsBaseline >= 0 ? '+' : ''}
-                          {Math.round(twin.arenaVerification.netGainVsBaseline * 100)}% ·{' '}
-                          {twin.arenaVerification.falsePositiveCount} FP)
-                        </span>
-                      )}
                       {(twin.twinOrigin === 'sample_template' || twin.isDemo) && (
                         <span
                           title={t.sampleTemplateNotice}
@@ -508,7 +478,7 @@ export function TalentDirectory({
                     </div>
 
                     <div className="flex items-center gap-1.5">
-                      {onLaunchTeamRace && (() => {
+                      {onLaunchRoundtable && (() => {
                         const selected = teamIds.includes(twin.id);
                         return (
                           <button
@@ -548,7 +518,7 @@ export function TalentDirectory({
                         onClick={() => onHireTwin(twin)}
                         className="inline-flex items-center gap-1 px-3 py-1 rounded-md bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/45 text-[11px] font-semibold text-emerald-200 transition-colors"
                       >
-                        <Send className="w-3 h-3" />
+                        <MessageSquare className="w-3 h-3" />
                         {t.hireBtn}
                       </button>
                     </div>
@@ -559,8 +529,8 @@ export function TalentDirectory({
           )}
         </div>
 
-        {/* Sticky Multi-Twin Team Race Launch Bar */}
-        {onLaunchTeamRace && selectedTeamTwins.length > 0 && (
+        {/* Sticky Multi-Twin Roundtable Launch Bar */}
+        {onLaunchRoundtable && selectedTeamTwins.length > 0 && (
           <div className="shrink-0 px-6 py-3 border-t border-amber-500/35 bg-[#0E1420] flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2 min-w-0">
               <span className="text-[11px] font-mono text-amber-300 shrink-0">
@@ -593,10 +563,10 @@ export function TalentDirectory({
               <button
                 type="button"
                 disabled={selectedTeamTwins.length < 2}
-                onClick={() => onLaunchTeamRace(selectedTeamTwins)}
+                onClick={() => onLaunchRoundtable(selectedTeamTwins)}
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <FlaskConical className="w-3.5 h-3.5" />
+                <MessageSquare className="w-3.5 h-3.5" />
                 {selectedTeamTwins.length < 2 ? t.teamBarNeedTwo : t.teamBarLaunchBtn}
               </button>
             </div>

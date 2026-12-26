@@ -31,7 +31,6 @@ import {
 import { CopyBadgeButton } from './CopyBadgeButton';
 import { SimpleMarkdown } from './SimpleMarkdown';
 import type {
-  ArenaBenchmarkCase,
   GatewayAuditEntry,
   GatewayAuditSummary,
   Locale,
@@ -39,6 +38,13 @@ import type {
   PublicTwinLeaseSummary,
   TwinLeaseLifecycleStatus,
 } from '@/lib/types';
+
+interface ChatTurn {
+  role: 'user' | 'assistant';
+  content: string;
+  adapterKind?: string;
+  leakBlocked?: boolean;
+}
 
 type IntegrationToolTab = 'curl' | 'cursor' | 'claude' | 'dify' | 'n8n';
 type LeaseExpiryPreset = 'never' | '24h' | '7d' | '30d' | 'custom';
@@ -83,8 +89,8 @@ export function TwinHirePanel({
 
   const [taskPrompt, setTaskPrompt] = useState('');
   const [running, setRunning] = useState(false);
-  const [deliverable, setDeliverable] = useState<string>('');
-  const [executionMode, setExecutionMode] = useState<string>('');
+  const [conversation, setConversation] = useState<ChatTurn[]>([]);
+  const [lastTaskSummary, setLastTaskSummary] = useState('');
 
   const [reviewerType, setReviewerType] = useState<'employer' | 'creator_self'>('employer');
   const [stars, setStars] = useState<1 | 2 | 3 | 4 | 5>(5);
@@ -111,11 +117,6 @@ export function TwinHirePanel({
     errorCount: 0,
   });
   const [auditLoading, setAuditLoading] = useState(false);
-
-  // v1.2.0 — Arena Blind Benchmark Verification
-  const [arenaCases, setArenaCases] = useState<ArenaBenchmarkCase[]>([]);
-  const [selectedCaseId, setSelectedCaseId] = useState('');
-  const [runningArena, setRunningArena] = useState(false);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && window.location?.origin) {
@@ -171,61 +172,11 @@ export function TwinHirePanel({
 
   useEffect(() => {
     setNewlyIssuedKey(null);
+    setConversation([]);
+    setLastTaskSummary('');
     void loadLeases();
     void loadAudit();
   }, [loadLeases, loadAudit]);
-
-  useEffect(() => {
-    fetch('/api/arena', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : { cases: [] }))
-      .then((d: { cases?: ArenaBenchmarkCase[] }) => {
-        const list = d.cases ?? [];
-        setArenaCases(list);
-        if (list.length > 0) {
-          const defaultCase =
-            twin.industryId === 'engineering_construction'
-              ? list.find((c) => c.id.includes('mep'))?.id ?? list[0].id
-              : twin.industryId === 'software_security'
-                ? list.find((c) => c.id.includes('sec'))?.id ?? list[0].id
-                : twin.industryId === 'legal_finance'
-                  ? list.find((c) => c.id.includes('legal'))?.id ?? list[0].id
-                  : twin.industryId === 'growth_marketing'
-                    ? list.find((c) => c.id.includes('gtm'))?.id ?? list[0].id
-                    : twin.industryId === 'research_strategy'
-                      ? list.find((c) => c.id.includes('equity'))?.id ?? list[0].id
-                      : list[0].id;
-          setSelectedCaseId((prev) => prev || defaultCase);
-        }
-      })
-      .catch(() => undefined);
-  }, [twin.industryId]);
-
-  const handleRunArena = async () => {
-    if (!selectedCaseId) return;
-    setRunningArena(true);
-    try {
-      const res = await fetch(`/api/twins/${encodeURIComponent(twin.id)}/arena`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ caseId: selectedCaseId, locale }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Arena verification failed');
-      onTwinUpdated(data.twin as PublicAgentTwinSummary);
-      setDeliverable(String(data.deliverable ?? ''));
-      setExecutionMode(`arena:${data.verification?.adapterKind ?? 'verified'}`);
-      onNotify(
-        locale === 'zh'
-          ? `已完成 Arena 验真：${Math.round((data.verification?.passRate ?? 0) * 100)}% 通过`
-          : `Arena verified: ${Math.round((data.verification?.passRate ?? 0) * 100)}% pass rate`,
-        'ok'
-      );
-    } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Arena verification failed', 'err');
-    } finally {
-      setRunningArena(false);
-    }
-  };
 
   const handleIssueLease = async () => {
     setIssuingLease(true);
@@ -299,28 +250,43 @@ export function TwinHirePanel({
 
   const handleDispatch = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!taskPrompt.trim()) return;
+    const trimmed = taskPrompt.trim();
+    if (!trimmed) return;
+    const historyPayload = conversation.map((turn) => ({
+      role: turn.role,
+      content: turn.content,
+    }));
     setRunning(true);
+    setConversation((prev) => [...prev, { role: 'user', content: trimmed }]);
+    setTaskPrompt('');
+    setLastTaskSummary(trimmed.slice(0, 80));
     try {
       const res = await fetch(`/api/twins/${encodeURIComponent(twin.id)}/hire`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: taskPrompt.trim(), locale }),
+        body: JSON.stringify({
+          prompt: trimmed,
+          messages: historyPayload,
+          locale,
+        }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || (locale === 'zh' ? '派单执行失败' : 'Task dispatch failed'));
-      setDeliverable(String(data.content ?? ''));
-      setExecutionMode(String(data.adapterKind ?? 'preview'));
-      onNotify(
-        locale === 'zh'
-          ? '分身交付已完成，请在右侧提交真实评分'
-          : 'Deliverable ready. Submit your real rating below.',
-        'ok'
-      );
+      if (!res.ok) throw new Error(data.error || (locale === 'zh' ? '对话请求失败' : 'Chat request failed'));
+      setConversation((prev) => [
+        ...prev,
+        {
+          role: 'assistant',
+          content: String(data.content ?? ''),
+          adapterKind: String(data.adapterKind ?? 'preview'),
+          leakBlocked: Boolean(data.leakBlocked),
+        },
+      ]);
       void loadAudit();
     } catch (err) {
+      setConversation((prev) => prev.slice(0, -1));
+      setTaskPrompt(trimmed);
       void loadAudit();
-      onNotify(err instanceof Error ? err.message : (locale === 'zh' ? '派单失败' : 'Dispatch failed'), 'err');
+      onNotify(err instanceof Error ? err.message : (locale === 'zh' ? '发送失败' : 'Send failed'), 'err');
     } finally {
       setRunning(false);
     }
@@ -339,7 +305,7 @@ export function TwinHirePanel({
           stars,
           dimensions,
           comment: comment.trim(),
-          taskSummary: taskPrompt.trim().slice(0, 80) || undefined,
+          taskSummary: lastTaskSummary || taskPrompt.trim().slice(0, 80) || undefined,
         }),
       });
       const data = await res.json();
@@ -474,15 +440,80 @@ export function TwinHirePanel({
 
       {/* Main 2-column Workbench */}
       <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
-        {/* Left: Dispatch + Deliverable + Deploy to My Agent */}
+        {/* Left: Multi-Turn Conversation + Deploy to My Agent */}
         <div className="lg:col-span-7 border-r border-slate-800/80 p-5 overflow-y-auto space-y-4">
+          <div className="rounded-xl border border-slate-800 bg-[#0E1420] p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-semibold text-slate-200">{t.deliverableTitle}</h3>
+              {conversation.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConversation([]);
+                    setLastTaskSummary('');
+                  }}
+                  className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300"
+                >
+                  {t.newChatBtn}
+                </button>
+              )}
+            </div>
+
+            {conversation.length === 0 ? (
+              <div className="text-xs text-slate-500 py-8 text-center">{t.deliverableEmpty}</div>
+            ) : (
+              <div className="max-h-[380px] overflow-y-auto space-y-3 pr-1">
+                {conversation.map((turn, idx) => (
+                  <div
+                    key={idx}
+                    className={`rounded-lg border p-3 text-xs space-y-1.5 ${
+                      turn.role === 'user'
+                        ? 'bg-sky-500/10 border-sky-500/30 ml-8'
+                        : 'bg-[#090D14] border-slate-800 mr-4'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 text-[10px] font-mono">
+                      <span className={turn.role === 'user' ? 'text-sky-300' : 'text-emerald-300'}>
+                        {turn.role === 'user'
+                          ? locale === 'zh'
+                            ? '你'
+                            : 'You'
+                          : twin.name}
+                      </span>
+                      <div className="flex items-center gap-1">
+                        {turn.leakBlocked && (
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/40">
+                            <ShieldAlert className="w-2.5 h-2.5" />
+                            {t.auditGuardBadge}
+                          </span>
+                        )}
+                        {turn.adapterKind && (
+                          <span className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">
+                            {turn.adapterKind}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    {turn.role === 'assistant' ? (
+                      <SimpleMarkdown content={turn.content} />
+                    ) : (
+                      <p className="text-slate-100 whitespace-pre-wrap leading-relaxed">
+                        {turn.content}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           <form onSubmit={handleDispatch} className="space-y-3">
             <label className="block text-xs font-semibold text-slate-200">
               {t.taskPromptLabel}
             </label>
             <textarea
               required
-              rows={4}
+              rows={3}
               value={taskPrompt}
               onChange={(e) => setTaskPrompt(e.target.value)}
               placeholder={t.taskPromptPlaceholder}
@@ -502,22 +533,6 @@ export function TwinHirePanel({
               </button>
             </div>
           </form>
-
-          <div className="rounded-xl border border-slate-800 bg-[#0E1420] p-4">
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="text-xs font-semibold text-slate-200">{t.deliverableTitle}</h3>
-              {executionMode && (
-                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-sky-300">
-                  {executionMode}
-                </span>
-              )}
-            </div>
-            {deliverable ? (
-              <SimpleMarkdown content={deliverable} />
-            ) : (
-              <div className="text-xs text-slate-500 py-8 text-center">{t.deliverableEmpty}</div>
-            )}
-          </div>
 
           {/* Deploy to My Agent (OpenAI-Compatible Lease Gateway) */}
           <div className="rounded-xl border border-indigo-500/30 bg-[#0E1422] p-4 space-y-3">
@@ -838,61 +853,8 @@ export function TwinHirePanel({
           </div>
         </div>
 
-        {/* Right: Arena Blind Benchmark + Real User Rating + Evolution & History */}
+        {/* Right: Real User Rating + Evolution & History */}
         <div className="lg:col-span-5 p-5 overflow-y-auto space-y-5 bg-[#0D131F]">
-          <div className="rounded-xl border border-emerald-500/30 bg-[#0F1B1D] p-4 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-xs font-semibold text-emerald-200 flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                {t.arenaCardTitle}
-              </h3>
-              {twin.arenaVerification && (
-                <span className="font-mono text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/50">
-                  {Math.round(twin.arenaVerification.passRate * 100)}% (
-                  {twin.arenaVerification.netGainVsBaseline >= 0 ? '+' : ''}
-                  {Math.round(twin.arenaVerification.netGainVsBaseline * 100)}% ·{' '}
-                  {twin.arenaVerification.falsePositiveCount} FP)
-                </span>
-              )}
-            </div>
-
-            {twin.arenaVerification ? (
-              <div className="rounded-lg bg-[#091214] border border-emerald-500/25 px-3 py-2 text-[10px] font-mono text-emerald-200/90 space-y-1">
-                <div className="truncate">{twin.arenaVerification.caseTitle}</div>
-                <div className="text-slate-400">
-                  {twin.arenaVerification.passedCount}/{twin.arenaVerification.totalChecks} checks · SHA-256:{' '}
-                  {twin.arenaVerification.resultHash.slice(0, 12)}…
-                </div>
-              </div>
-            ) : (
-              <p className="text-[11px] text-slate-400">{t.arenaNotVerifiedYet}</p>
-            )}
-
-            <div className="flex items-center gap-2">
-              <select
-                value={selectedCaseId}
-                onChange={(e) => setSelectedCaseId(e.target.value)}
-                aria-label={t.arenaSelectCase}
-                className="flex-1 min-w-0 rounded-lg bg-[#090D14] border border-slate-700 px-2.5 py-1.5 text-xs text-slate-100"
-              >
-                {arenaCases.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.id} · {c.difficulty}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={handleRunArena}
-                disabled={runningArena || !selectedCaseId}
-                className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/50 text-xs font-semibold text-emerald-100 disabled:opacity-50"
-              >
-                {runningArena && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                {runningArena ? t.arenaRunningBtn : t.arenaRunBtn}
-              </button>
-            </div>
-          </div>
-
           <form onSubmit={handleSubmitReview} className="rounded-xl border border-amber-500/25 bg-[#101725] p-4 space-y-3">
             <h3 className="text-xs font-semibold text-amber-200 flex items-center gap-1.5">
               <Award className="w-4 h-4 text-amber-400" />

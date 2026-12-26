@@ -17,14 +17,14 @@ export const PROTOCOL_VERSION = '2024-11-05';
 export const DEFAULT_BASE_URL = 'https://fate-ops.vercel.app';
 export const SERVER_INFO = {
   name: 'fateops-mcp',
-  version: '1.6.0',
+  version: '2.0.0',
 };
 
 export const MCP_TOOLS = [
   {
     name: 'list_twins',
     description:
-      'List sanitized public AI digital twins from the FateOps Talent Hub. Supports filtering by industry, capability level, MBTI, gold rating, Arena verification, and keyword.',
+      'List sanitized public AI digital twins from the FateOps Talent Hub. Supports filtering by industry, capability level, MBTI, gold rating, and keyword.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
@@ -32,7 +32,7 @@ export const MCP_TOOLS = [
         industry: {
           type: 'string',
           description:
-            'Industry ID filter (e.g. software_security, engineering_construction, legal_finance, growth_marketing, investment_research).',
+            'Industry ID filter (e.g. product_design, ai_engineering, investing_mental_models, startup_leverage, science_education, writing_media, legal_governance, consumer_brand, health_psychology, arts_philosophy).',
         },
         level: {
           type: 'string',
@@ -41,15 +41,11 @@ export const MCP_TOOLS = [
         },
         mbti: {
           type: 'string',
-          description: 'MBTI filter (e.g. INTJ, ISTJ, ENTP).',
+          description: 'MBTI filter (e.g. INTJ, ENTJ, INTP, ENTP).',
         },
         goldOnly: {
           type: 'boolean',
-          description: 'Return only Gold Employees (>=3 employer reviews averaging >=4.5).',
-        },
-        arenaVerifiedOnly: {
-          type: 'boolean',
-          description: 'Return only twins carrying an Arena blind-benchmark verification badge.',
+          description: 'Return only Gold Employees (>=3 user reviews averaging >=4.5).',
         },
         q: {
           type: 'string',
@@ -69,11 +65,11 @@ export const MCP_TOOLS = [
       properties: {
         twinId: {
           type: 'string',
-          description: 'Target digital twin ID (e.g. demo_mep_principal). Optional fateops/ prefix is stripped automatically.',
+          description: 'Target digital twin ID (e.g. sample_craft_product). Optional fateops/ prefix is stripped automatically.',
         },
         prompt: {
           type: 'string',
-          description: 'Task instructions or question to send to the digital twin.',
+          description: 'Question or task prompt to send to the digital twin.',
         },
         leaseKey: {
           type: 'string',
@@ -89,16 +85,16 @@ export const MCP_TOOLS = [
     },
   },
   {
-    name: 'list_arena_cases',
+    name: 'list_topics',
     description:
-      'List FateOps blind-benchmark Arena cases across the 5 vertical industries along with check counts, leaderboard entry counts, and public landing URLs.',
+      'List curated bilingual Roundtable starter topics along with suggested digital twin guest IDs.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
       properties: {
-        caseId: {
+        topicId: {
           type: 'string',
-          description: 'Optional Arena case ID filter (e.g. cloud_ai_sec_01, mep_tender_boq_01).',
+          description: 'Optional topic ID filter (e.g. topic_product_focus, topic_ai_security).',
         },
       },
     },
@@ -151,10 +147,6 @@ function safeTwinUrl(baseUrl, twinId) {
   return `${baseUrl}/twins/${encodeURIComponent(String(twinId ?? ''))}`;
 }
 
-function safeArenaUrl(baseUrl, caseId) {
-  return `${baseUrl}/arena/${encodeURIComponent(String(caseId ?? ''))}`;
-}
-
 async function readJsonSafe(response) {
   const raw = await response.text();
   if (!raw) return { data: null, raw: '' };
@@ -190,9 +182,6 @@ export function createMcpHandler(options = {}) {
     if (args.goldOnly === true) {
       params.set('goldOnly', 'true');
     }
-    if (args.arenaVerifiedOnly === true) {
-      params.set('arenaVerifiedOnly', 'true');
-    }
     if (typeof args.q === 'string' && args.q.trim()) {
       params.set('q', args.q.trim());
     }
@@ -225,12 +214,7 @@ export function createMcpHandler(options = {}) {
     }
 
     const rawTwins = Array.isArray(data?.twins) ? data.twins : [];
-    const filteredTwins =
-      args.arenaVerifiedOnly === true
-        ? rawTwins.filter((t) => Boolean(t && t.arenaVerification))
-        : rawTwins;
-
-    const twins = filteredTwins.map((t) => ({
+    const twins = rawTwins.map((t) => ({
       id: t.id,
       name: t.name,
       tagline: t.tagline,
@@ -243,7 +227,6 @@ export function createMcpHandler(options = {}) {
       ageStage: t.ageStage ?? null,
       specialties: Array.isArray(t.specialties) ? t.specialties : [],
       stats: t.stats ?? null,
-      arenaVerification: t.arenaVerification ?? null,
       hasExternalUpstream: Boolean(t.hasExternalUpstream),
       publicUrl: safeTwinUrl(baseUrl, t.id),
     }));
@@ -330,14 +313,9 @@ export function createMcpHandler(options = {}) {
     );
   }
 
-  async function callListArenaCases(rawArgs) {
+  async function callListTopics(rawArgs) {
     const args = rawArgs && typeof rawArgs === 'object' ? rawArgs : {};
-    const params = new URLSearchParams();
-    if (typeof args.caseId === 'string' && args.caseId.trim()) {
-      params.set('caseId', args.caseId.trim());
-    }
-    const qs = params.toString();
-    const url = `${baseUrl}/api/arena${qs ? `?${qs}` : ''}`;
+    const url = `${baseUrl}/api/topics`;
 
     let response;
     try {
@@ -347,7 +325,7 @@ export function createMcpHandler(options = {}) {
       });
     } catch (err) {
       const msg = redactSecret(err instanceof Error ? err.message : 'Network error', [defaultLeaseKey]);
-      return makeTextResult(`Failed to list Arena cases from FateOps: ${msg}`, true);
+      return makeTextResult(`Failed to list Roundtable topics from FateOps: ${msg}`, true);
     }
 
     const { data, raw } = await readJsonSafe(response);
@@ -357,46 +335,19 @@ export function createMcpHandler(options = {}) {
         raw.slice(0, 240) ||
         `HTTP ${response.status}`;
       return makeTextResult(
-        `FateOps /api/arena error (HTTP ${response.status}): ${redactSecret(errMsg, [defaultLeaseKey])}`,
+        `FateOps /api/topics error (HTTP ${response.status}): ${redactSecret(errMsg, [defaultLeaseKey])}`,
         true
       );
     }
 
-    const rawCases = Array.isArray(data?.cases) ? data.cases : [];
-    const leaderboard = Array.isArray(data?.leaderboard) ? data.leaderboard : [];
-    const requestedCaseId =
-      typeof args.caseId === 'string' && args.caseId.trim() ? args.caseId.trim() : '';
+    const rawTopics = Array.isArray(data?.topics) ? data.topics : [];
+    const requestedTopicId =
+      typeof args.topicId === 'string' && args.topicId.trim() ? args.topicId.trim() : '';
+    const topics = requestedTopicId
+      ? rawTopics.filter((item) => item && item.id === requestedTopicId)
+      : rawTopics;
 
-    const filteredCases = requestedCaseId
-      ? rawCases.filter((c) => c && c.id === requestedCaseId)
-      : rawCases;
-
-    const cases = filteredCases.map((c) => {
-      const rubricChecks = Array.isArray(c.rubricChecks) ? c.rubricChecks : [];
-      const redHerringIds = Array.isArray(c.redHerringIds) ? c.redHerringIds : [];
-      const binaryChecksCount = rubricChecks.filter((r) => r && r.checkType === 'binary').length;
-      const redHerringsCount =
-        redHerringIds.length ||
-        rubricChecks.filter((r) => r && r.checkType === 'red_herring').length;
-      const leaderboardCount = leaderboard.filter((entry) => entry && entry.caseId === c.id).length;
-
-      return {
-        id: c.id,
-        version: c.version ?? null,
-        title: c.title,
-        domain: c.domain ?? null,
-        difficulty: c.difficulty ?? null,
-        baselinePassRate: c.baselinePassRate ?? null,
-        recommendedMbti: Array.isArray(c.recommendedMbti) ? c.recommendedMbti : [],
-        tags: Array.isArray(c.tags) ? c.tags : [],
-        binaryChecksCount,
-        redHerringsCount,
-        leaderboardCount,
-        publicUrl: safeArenaUrl(baseUrl, c.id),
-      };
-    });
-
-    return makeTextResult(JSON.stringify({ count: cases.length, baseUrl, cases }, null, 2), false);
+    return makeTextResult(JSON.stringify({ count: topics.length, baseUrl, topics }, null, 2), false);
   }
 
   async function handleMessage(message) {
@@ -458,8 +409,8 @@ export function createMcpHandler(options = {}) {
           if (toolName === 'hire_twin') {
             return { jsonrpc: '2.0', id, result: await callHireTwin(toolArgs) };
           }
-          if (toolName === 'list_arena_cases') {
-            return { jsonrpc: '2.0', id, result: await callListArenaCases(toolArgs) };
+          if (toolName === 'list_topics') {
+            return { jsonrpc: '2.0', id, result: await callListTopics(toolArgs) };
           }
           return makeJsonRpcError(id, -32602, `Unknown tool: ${toolName || '(missing name)'}`);
         }
