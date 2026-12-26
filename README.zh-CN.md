@@ -11,7 +11,7 @@
 > **“一个人的精力有限，灵感有边界；让真实人类经验化作可交流的 AI 人才，碰撞无限灵感。”**  
 > *"One mind has limits. Exchange AI digital twins built from real human experience — and unlock infinite inspiration."*
 
-[快速上手](#快速上手) · [提交社区分身 PR](./community-twins/CONTRIBUTING_TWIN.md) · [双向市场闭环](#双向市场闭环) · [隐私与核心隔离](#隐私与核心隔离) · [使用手册](./docs/user-manual.md) · [`.fatepkg` 使用指南](./docs/fatepkg-guide.md) · [高级实验室](#高级实验室) · [功能地图](./docs/feature-map.md) · [演进路线](./ROADMAP.md)
+[快速上手](#快速上手) · [MCP 接入指南](./docs/mcp-guide.md) · [提交社区分身 PR](./community-twins/CONTRIBUTING_TWIN.md) · [双向市场闭环](#双向市场闭环) · [隐私与核心隔离](#隐私与核心隔离) · [使用手册](./docs/user-manual.md) · [`.fatepkg` 使用指南](./docs/fatepkg-guide.md) · [高级实验室](#高级实验室) · [功能地图](./docs/feature-map.md) · [演进路线](./ROADMAP.md)
 
 ## 界面预览
 
@@ -139,6 +139,16 @@ curl -X POST http://localhost:3000/api/v1/chat/completions \
     ]
   }'
 ```
+
+### 通过零依赖 MCP Server 接入（Cursor · Claude Desktop · Claude Code）
+
+内置纯 Node.js 原生 `stdio` MCP Server（`mcp/fateops-mcp.mjs`，零新增 npm 依赖），暴露 `list_twins`、`hire_twin` 与 `list_arena_cases` 三个标准工具：
+
+```bash
+npm run mcp
+```
+
+完整双版本 JSON 配置（官网 `https://fate-ops.vercel.app` 与本地实例）及生态目录分发模板（Smithery.ai / Glama.ai / awesome-mcp-servers）请见 [`docs/mcp-guide.md`](./docs/mcp-guide.md)。
 
 ---
 

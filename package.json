@@ -9,7 +9,8 @@
     "start": "node scripts/next-runner.mjs start",
     "lint": "next lint",
     "test": "node scripts/run-tests.mjs",
-    "gate": "node scripts/gate-check.mjs"
+    "gate": "node scripts/gate-check.mjs",
+    "mcp": "node mcp/fateops-mcp.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.511.0",

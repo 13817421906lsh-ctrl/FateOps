@@ -44,6 +44,9 @@ export async function GET(request: Request) {
       minAge: minAgeRaw ? Number(minAgeRaw) : undefined,
       maxAge: maxAgeRaw ? Number(maxAgeRaw) : undefined,
       goldOnly: searchParams.get('goldOnly') === 'true' || searchParams.get('goldOnly') === '1',
+      arenaVerifiedOnly:
+        searchParams.get('arenaVerifiedOnly') === 'true' ||
+        searchParams.get('arenaVerifiedOnly') === '1',
       q: searchParams.get('q') || undefined,
       includePrivate: searchParams.get('includePrivate') !== 'false',
     };

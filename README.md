@@ -10,7 +10,7 @@
 
 > *"One mind has limits. Exchange AI digital twins built from real human experience — and unlock infinite inspiration."*
 
-[Quick Start](#quick-start) · [Contribute a Twin PR](./community-twins/CONTRIBUTING_TWIN.md) · [How It Works](#two-sided-marketplace-loop) · [Privacy & IP Isolation](#privacy--ip-isolation) · [User Manual (中文)](./docs/user-manual.md) · [`.fatepkg` Guide](./docs/fatepkg-guide.md) · [Advanced Lab](#advanced-lab) · [Feature Map](./docs/feature-map.md) · [Roadmap](./ROADMAP.md)
+[Quick Start](#quick-start) · [MCP Server](./docs/mcp-guide.md) · [Contribute a Twin PR](./community-twins/CONTRIBUTING_TWIN.md) · [How It Works](#two-sided-marketplace-loop) · [Privacy & IP Isolation](#privacy--ip-isolation) · [User Manual (中文)](./docs/user-manual.md) · [`.fatepkg` Guide](./docs/fatepkg-guide.md) · [Advanced Lab](#advanced-lab) · [Feature Map](./docs/feature-map.md) · [Roadmap](./ROADMAP.md)
 
 ## Screenshots
 
@@ -138,6 +138,16 @@ curl -X POST http://localhost:3000/api/v1/chat/completions \
     ]
   }'
 ```
+
+### Connect via Zero-Dependency MCP Server (Cursor · Claude Desktop · Claude Code)
+
+FateOps includes a built-in Node.js `stdio` MCP server (`mcp/fateops-mcp.mjs`, zero extra npm dependencies) exposing `list_twins`, `hire_twin`, and `list_arena_cases`:
+
+```bash
+npm run mcp
+```
+
+See [`docs/mcp-guide.md`](./docs/mcp-guide.md) for copy-paste configs (hosted `https://fate-ops.vercel.app` & local) and directory submission templates (Smithery.ai, Glama.ai, awesome-mcp-servers).
 
 ---
 

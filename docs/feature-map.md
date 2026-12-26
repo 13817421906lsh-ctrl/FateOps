@@ -1,10 +1,10 @@
-# FateOps Feature Map (v1.5.0)
+# FateOps Feature Map (v1.6.0)
 
 This map documents FateOps's core user-facing workflows across the **Talent Hub (Bilingual AI Employee Routing Marketplace)** and the **Advanced Lab**, along with exact module paths, API endpoints, and runtime verification evidence.
 
 ---
 
-## Part A: Talent Hub — Bilingual AI Employee Routing Marketplace (v1.0.0–v1.5.0)
+## Part A: Talent Hub — Bilingual AI Employee Routing Marketplace (v1.0.0–v1.6.0)
 
 ### 1. Bilingual Talent Directory & Multi-Filter Screening
 - **UI Entry**: Default **Talent Hub (人才库)** view (`src/components/TalentDirectory.tsx`) + top-bar **中文 / EN** language switch (`src/lib/i18n.ts`).
@@ -93,6 +93,15 @@ This map documents FateOps's core user-facing workflows across the **Talent Hub 
   - `src/lib/seo-sitemap.ts` + `src/app/sitemap.ts` + `src/app/robots.ts` — Auto-generated XML sitemap and crawler rules.
 - **Dynamic SVG Verification Badges**: `src/lib/badge-svg.ts` + `GET /api/badge/[twinId]` returns XML-escaped `image/svg+xml` badges with `Cache-Control`, paired with 1-click **Copy README Badge** (`src/components/CopyBadgeButton.tsx`).
 - **Verification Evidence**: Verified by `tests/v150-community-seo-badge.test.ts`.
+
+### 8. Zero-Dependency MCP Server & Ecosystem Distribution (v1.6.0)
+- **MCP Server**: `mcp/fateops-mcp.mjs` (`npm run mcp`) — Pure Node.js built-ins + global `fetch` implementing standard **MCP JSON-RPC 2.0 over stdio** (`initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`).
+- **Exposed Tools**:
+  - `list_twins` → `GET /api/twins` (supports `industry`, `level`, `mbti`, `goldOnly`, `arenaVerifiedOnly`, `q`; returns `twinOrigin` + `/twins/[id]` URLs; `src/app/api/twins/route.ts` now forwards `arenaVerifiedOnly`).
+  - `hire_twin` → `POST /api/v1/chat/completions` (`model: "fateops/<twinId>"`, non-streaming, uses `args.leaseKey` or `FATEOPS_LEASE_KEY`, cleanly passes through `401/403` errors while redacting secrets via `redactSecret()`).
+  - `list_arena_cases` → `GET /api/arena` (returns 5-industry benchmark overviews with check counts, leaderboard counts, and `/arena/[caseId]` URLs).
+- **Distribution Guide**: [`docs/mcp-guide.md`](./mcp-guide.md) (Cursor / Claude Desktop / Claude Code dual configs + Smithery.ai / Glama.ai / `awesome-mcp-servers` / `awesome-ai-agents` submission templates).
+- **Verification Evidence**: Verified by `tests/v160-mcp-server.test.ts` (mock `fetch`, zero sockets, full secret-redaction checks).
 
 ---
 
