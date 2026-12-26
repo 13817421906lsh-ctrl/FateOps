@@ -1,8 +1,8 @@
 {
   "name": "fateops",
-  "version": "0.1.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "FateOps — Personality-Driven Multi-Agent Orchestration Console (Dual-Mode: App-Bridge + BYOK API)",
+  "description": "FateOps — Open-Core Global AI Talent Marketplace & Judge-Free Roundtable (OpenAI/SSE + Zero-Dep MCP)",
   "scripts": {
     "dev": "node scripts/next-runner.mjs dev",
     "build": "node scripts/next-runner.mjs build",
