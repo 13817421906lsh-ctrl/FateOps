@@ -1,10 +1,10 @@
-# FateOps Feature Map (v1.3.0)
+# FateOps Feature Map (v1.5.0)
 
 This map documents FateOps's core user-facing workflows across the **Talent Hub (Bilingual AI Employee Routing Marketplace)** and the **Advanced Lab**, along with exact module paths, API endpoints, and runtime verification evidence.
 
 ---
 
-## Part A: Talent Hub — Bilingual AI Employee Routing Marketplace (v1.0.0–v1.3.0)
+## Part A: Talent Hub — Bilingual AI Employee Routing Marketplace (v1.0.0–v1.5.0)
 
 ### 1. Bilingual Talent Directory & Multi-Filter Screening
 - **UI Entry**: Default **Talent Hub (人才库)** view (`src/components/TalentDirectory.tsx`) + top-bar **中文 / EN** language switch (`src/lib/i18n.ts`).
@@ -82,6 +82,17 @@ This map documents FateOps's core user-facing workflows across the **Talent Hub 
   - `src/lib/twin-arena.ts` + `POST /api/twins/[id]/arena` — Executes blind benchmark scoring (BYOK referee when configured, deterministic domain-calibrated fallback otherwise), logs `twinId` to gitignored `arena/results.local.json`, and persists `arenaVerification`.
   - `src/lib/twin-team-race.ts` + `POST /api/twins/team-race` — Dispatches 2–4 selected Talent Hub twins straight into a Lab **Race** task (`agents/slot_*.md` in 4-section format) or **Orca DAG** pipeline (`plan.json` chained nodes) while keeping protected `systemInstructions` and upstream credentials out of `dispatch/` and `plan.json`.
   - `src/lib/dag-scheduler.ts` + `POST /api/tasks/[id]/subtasks/[subtaskId]` (`action: 'assign_twin'`) — Routes DAG nodes directly through `executeTwinViaCoreOrUpstream` (protected core + IP Guard) when `node.twinId` is assigned.
+
+### 7. OpenAI SSE Streaming, Community PR Directory, Programmatic SEO & Dynamic SVG Badges (v1.4.0–v1.5.0)
+- **OpenAI SSE Streaming (`v1.4.0`)**: `POST /api/v1/chat/completions` supports `stream: true` with pre-stream `401/403` lease enforcement, chunked `data: {...}` framing, leak blocking, and `[DONE]` termination.
+- **Honest Origin Labeling**: `twinOrigin` (`sample_template` | `community_pr` | `local_user`) in `src/lib/types.ts` & `src/lib/demo-twins.ts` transparently marks all 4 built-in showcase profiles as **Sample Template / 框架示例模板** across `TalentDirectory.tsx`, `TwinHirePanel.tsx`, and `/twins/[id]`.
+- **Community PR Directory (`community-twins/`)**: `src/lib/community-twins.ts` loads sanitized `public_card` JSON submissions (skipping `_*.json` templates), strips/rejects any protected keys or API/lease secrets, resets reviews/Arena scores (anti-spoofing), and integrates with `listAgentTwins()` and Vercel `outputFileTracingIncludes` (`next.config.ts`, `src/lib/data-root.ts`). See `community-twins/README.md` & `community-twins/CONTRIBUTING_TWIN.md`.
+- **Programmatic SEO & Sitemap**:
+  - `src/app/twins/[id]/page.tsx` — Public bilingual twin card page with `generateMetadata()`, dynamic badge preview, `CopyBadgeButton`, quick `curl` snippet, and `/?hire=<id>` deep-link.
+  - `src/app/arena/[caseId]/page.tsx` — Public benchmark landing pages for all 5 industry Arena cases.
+  - `src/lib/seo-sitemap.ts` + `src/app/sitemap.ts` + `src/app/robots.ts` — Auto-generated XML sitemap and crawler rules.
+- **Dynamic SVG Verification Badges**: `src/lib/badge-svg.ts` + `GET /api/badge/[twinId]` returns XML-escaped `image/svg+xml` badges with `Cache-Control`, paired with 1-click **Copy README Badge** (`src/components/CopyBadgeButton.tsx`).
+- **Verification Evidence**: Verified by `tests/v150-community-seo-badge.test.ts`.
 
 ---
 

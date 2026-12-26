@@ -154,7 +154,16 @@ export default function FateOpsConsolePage() {
       const data = (await res.json()) as { twins: PublicAgentTwinSummary[] };
       const list = data.twins ?? [];
       setTwins(list);
-      setHiringTwin((prev) => (prev ? list.find((item) => item.id === prev.id) ?? prev : null));
+      setHiringTwin((prev) => {
+        if (prev) return list.find((item) => item.id === prev.id) ?? prev;
+        if (typeof window !== 'undefined') {
+          const hireParam = new URLSearchParams(window.location.search).get('hire');
+          if (hireParam) {
+            return list.find((item) => item.id === hireParam) ?? null;
+          }
+        }
+        return null;
+      });
     } catch {
       // Ignore transient network failures
     } finally {

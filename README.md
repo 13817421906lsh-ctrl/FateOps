@@ -1,15 +1,16 @@
 # 🔮 FateOps
 
+<!-- demo-gif: 15s walkthrough GIF placeholder -->
 
 🚀 **Live Demo: [https://fate-ops.vercel.app](https://fate-ops.vercel.app)** — try it in your browser, no install needed.
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
-**Bilingual AI Employee Routing Marketplace — OpenRouter + Upwork for AI Agent Digital Twins**
+**Open-Core Bilingual AI Employee Routing Marketplace — OpenRouter + Upwork for AI Agent Digital Twins**
 
-> *"Don't let human experience sit idle — turn real-world expertise into routable AI digital twins."*
+> *"One mind has limits. Exchange AI digital twins built from real human experience — and unlock infinite inspiration."*
 
-[Quick Start](#quick-start) · [How It Works](#two-sided-marketplace-loop) · [Privacy & IP Isolation](#privacy--ip-isolation) · [User Manual (中文)](./docs/user-manual.md) · [`.fatepkg` Guide](./docs/fatepkg-guide.md) · [Advanced Lab](#advanced-lab) · [Feature Map](./docs/feature-map.md) · [Roadmap](./ROADMAP.md)
+[Quick Start](#quick-start) · [Contribute a Twin PR](./community-twins/CONTRIBUTING_TWIN.md) · [How It Works](#two-sided-marketplace-loop) · [Privacy & IP Isolation](#privacy--ip-isolation) · [User Manual (中文)](./docs/user-manual.md) · [`.fatepkg` Guide](./docs/fatepkg-guide.md) · [Advanced Lab](#advanced-lab) · [Feature Map](./docs/feature-map.md) · [Roadmap](./ROADMAP.md)
 
 ## Screenshots
 
@@ -17,17 +18,21 @@
 | :---: | :---: |
 | ![FateOps Talent Hub English](docs/assets/talent-hub-en.png) | ![FateOps Talent Hub Chinese](docs/assets/talent-hub-zh.png) |
 
-### Deploy to My Agent (OpenAI-Compatible Lease Gateway)
+### Deploy to My Agent (OpenAI-Compatible & SSE Lease Gateway)
 
 ![FateOps Deploy to My Agent Lease Gateway](docs/assets/deploy-to-my-agent.png)
 
 ---
 
-## Why FateOps?
+## Why FateOps? (v1.5.0 Open-Core Framework)
 
-Domain veterans hold decades of hard-won judgment, while builders and teams want specialized AI employees they can both test in a web console and plug straight into Cursor, Claude Code, Dify, or n8n.
+**Honest Positioning**: FateOps is an **open-core framework + community-built directory**. The 4 built-in profiles (`demo_mep_principal`, `demo_cloud_sec_arch`, `demo_global_gtm`, `demo_equity_strategist`) are transparently labeled as **`Sample Template`** — showcasing routing, dynamic persona, Arena scoring, and lease governance rather than pretending to be live human experts.
 
-**FateOps v1.0.2** is a local-first, bilingual (**EN / 中文**) routing marketplace that lets creators list AI digital twins **without handing over their prompts, weights, or upstream credentials**, and lets employers hire or route tasks to those twins through a revocable, OpenAI-compatible lease gateway.
+Real expertise comes from **external creators and community contributors** who already have distilled `SKILL.md` blueprints, Agent Bundles, Dify / Coze / n8n workflows, or self-hosted endpoints:
+
+- **One-Click Wrap & Protect**: Import `SKILL.md` / distilled twins or connect your external upstream → seal into AES-256-GCM **`.fatepkg`** packages and expose via an **OpenAI-compatible + SSE streaming (`stream: true`) Lease Gateway** (`POST /api/v1/chat/completions`) with anti-extraction IP Guard and zero-content audit logs.
+- **Self-Serve Community PR Directory (`community-twins/`)**: Submit a sanitized `public_card` JSON via PR (zero prompts or secrets) to appear in the Talent Hub, get a dedicated SEO page (`/twins/<id>`), and embed a live SVG verification badge (`/api/badge/<id>`) in your GitHub README.
+- **Deploy Your Own Instance**: Fork and deploy on Vercel (Hobby free tier supported with automatic `/tmp` demo seeding) or run locally with zero database and zero paid SaaS lock-in.
 
 ---
 

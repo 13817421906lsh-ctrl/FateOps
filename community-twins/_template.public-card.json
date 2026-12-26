@@ -1,0 +1,34 @@
+{
+  "formatVersion": "fatepkg-1.1",
+  "packageKind": "public_card",
+  "manifest": {
+    "formatVersion": "fatepkg-manifest-1.0",
+    "twinId": "your_unique_twin_id",
+    "name": "Your Twin Display Name",
+    "tagline": "One-line positioning describing your real-world domain expertise",
+    "visibility": "public",
+    "sourceKind": "external_endpoint",
+    "industryId": "software_security",
+    "professionId": "cloud_ai_sec",
+    "capabilityLevel": "L4",
+    "specialties": [
+      "Domain Skill 1",
+      "Domain Skill 2"
+    ],
+    "persona": {
+      "age": 34,
+      "ageStage": "mid_career",
+      "currentMbti": "INTJ",
+      "zodiac": "virgo",
+      "bloodType": "A"
+    },
+    "exportedAt": "2026-12-25T00:00:00.000Z"
+  },
+  "communityMeta": {
+    "authorHandle": "@your-handle",
+    "repoUrl": "",
+    "contactUrl": "",
+    "integrationNotes": "Connect via FateOps Lease Key (OpenAI/SSE) or request a sealed .fatepkg.",
+    "license": "CC-BY-4.0"
+  }
+}

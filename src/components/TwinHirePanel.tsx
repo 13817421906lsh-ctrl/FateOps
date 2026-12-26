@@ -5,6 +5,7 @@ import {
   Award,
   Clock,
   Copy,
+  ExternalLink,
   KeyRound,
   Loader2,
   Package,
@@ -16,6 +17,7 @@ import {
   Star,
   Trash2,
 } from 'lucide-react';
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import {
   AGE_STAGES,
@@ -26,6 +28,7 @@ import {
   getProfessionLabel,
   getZodiacLabel,
 } from '@/lib/i18n';
+import { CopyBadgeButton } from './CopyBadgeButton';
 import { SimpleMarkdown } from './SimpleMarkdown';
 import type {
   ArenaBenchmarkCase,
@@ -393,11 +396,21 @@ export function TwinHirePanel({
             {t.backToDir}
           </button>
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-sm font-semibold text-slate-100 truncate">{twin.name}</h2>
               <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">
                 {CAPABILITY_TIERS[twin.capabilityLevel][locale]}
               </span>
+              {(twin.twinOrigin === 'sample_template' || twin.isDemo) && (
+                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-200 border border-amber-400/40">
+                  {t.sampleTemplateBadge}
+                </span>
+              )}
+              {twin.twinOrigin === 'community_pr' && (
+                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-200 border border-sky-400/40">
+                  {t.communityPrBadge}
+                </span>
+              )}
               {twin.stats.isGoldEmployee && (
                 <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/50">
                   <Award className="w-3 h-3 text-amber-300" />
@@ -415,7 +428,26 @@ export function TwinHirePanel({
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {twin.visibility === 'public' && (
+            <>
+              <CopyBadgeButton
+                twinId={twin.id}
+                twinName={twin.name}
+                baseUrl={originUrl}
+                label={t.copyBadgeBtn}
+                copiedLabel={t.copyBadgeCopied}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-slate-200 transition-colors"
+              />
+              <Link
+                href={`/twins/${encodeURIComponent(twin.id)}`}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-sky-200 transition-colors"
+              >
+                <ExternalLink className="w-3 h-3" />
+                {t.publicCardLink}
+              </Link>
+            </>
+          )}
           {onExportTwin && (
             <button
               type="button"
@@ -433,6 +465,12 @@ export function TwinHirePanel({
           </div>
         </div>
       </div>
+
+      {(twin.twinOrigin === 'sample_template' || twin.isDemo) && (
+        <div className="px-6 py-2 bg-amber-950/30 border-b border-amber-500/25 text-[11px] text-amber-200/90">
+          {t.sampleTemplateNotice}
+        </div>
+      )}
 
       {/* Main 2-column Workbench */}
       <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">

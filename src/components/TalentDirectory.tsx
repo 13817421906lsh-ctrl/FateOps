@@ -4,6 +4,7 @@ import {
   Award,
   Briefcase,
   Check,
+  ExternalLink,
   Filter,
   FlaskConical,
   Package,
@@ -16,6 +17,7 @@ import {
   Sparkles,
   Star,
 } from 'lucide-react';
+import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import {
   BLOOD_TYPES,
@@ -405,14 +407,32 @@ export function TalentDirectory({
                           {twin.arenaVerification.falsePositiveCount} FP)
                         </span>
                       )}
-                      {twin.isDemo && (
-                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
-                          {t.demoBadge}
+                      {(twin.twinOrigin === 'sample_template' || twin.isDemo) && (
+                        <span
+                          title={t.sampleTemplateNotice}
+                          className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-200 border border-amber-400/40"
+                        >
+                          {t.sampleTemplateBadge}
+                        </span>
+                      )}
+                      {twin.twinOrigin === 'community_pr' && (
+                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-200 border border-sky-400/40">
+                          {t.communityPrBadge}
                         </span>
                       )}
                       <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-900 text-slate-400 border border-slate-800">
                         {twin.visibility === 'public' ? t.publicBadge : t.privateBadge}
                       </span>
+                      {twin.visibility === 'public' && (
+                        <Link
+                          href={`/twins/${encodeURIComponent(twin.id)}`}
+                          title={t.publicCardLink}
+                          className="inline-flex items-center gap-0.5 text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-900 hover:bg-slate-800 text-sky-300 border border-slate-800 transition-colors"
+                        >
+                          <ExternalLink className="w-2.5 h-2.5" />
+                          {t.publicCardLink}
+                        </Link>
+                      )}
                     </div>
 
                     <p className="text-xs text-slate-300 leading-relaxed line-clamp-2 mb-3">

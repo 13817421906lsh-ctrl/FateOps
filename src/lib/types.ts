@@ -640,12 +640,24 @@ export type TwinSourceKind =
 
 export type TwinUpstreamProtocol = 'openai_compatible' | 'webhook';
 
+export type TwinOrigin = 'sample_template' | 'community_pr' | 'local_user';
+
+export interface TwinCommunityMeta {
+  authorHandle?: string;
+  repoUrl?: string;
+  contactUrl?: string;
+  integrationNotes?: string;
+  license?: string;
+}
+
 export interface AgentTwinProfile {
   id: string;
   name: string;
   tagline: string;
   visibility: TwinVisibility;
   isDemo?: boolean;
+  twinOrigin?: TwinOrigin;
+  communityMeta?: TwinCommunityMeta;
   sourceKind?: TwinSourceKind;
   coreChecksumSha256?: string;
   createdAt: string;

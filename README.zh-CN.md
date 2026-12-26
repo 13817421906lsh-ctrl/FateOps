@@ -1,16 +1,17 @@
 # 🔮 FateOps
 
+<!-- demo-gif: 15s walkthrough GIF placeholder -->
 
 🚀 **在线试玩 Live Demo: [https://fate-ops.vercel.app](https://fate-ops.vercel.app)** — 点开即玩，无需本地安装。
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
-**中英双语 AI 员工路由市场 — 面向 AI Agent 数字分身的 OpenRouter + Upwork**
+**开源内核 · 中英双语 AI 员工路由市场 — 面向 AI Agent 数字分身的 OpenRouter + Upwork**
 
-> *"Don't let human experience sit idle — turn real-world expertise into routable AI digital twins."*  
-> **别让真实世界的行业经验闲置——把一线专家的判断力变成可雇佣、可路由的 AI 数字分身。**
+> **“一个人的精力有限，灵感有边界；让真实人类经验化作可交流的 AI 人才，碰撞无限灵感。”**  
+> *"One mind has limits. Exchange AI digital twins built from real human experience — and unlock infinite inspiration."*
 
-[快速上手](#快速上手) · [双向市场闭环](#双向市场闭环) · [隐私与核心隔离](#隐私与核心隔离) · [使用手册](./docs/user-manual.md) · [`.fatepkg` 使用指南](./docs/fatepkg-guide.md) · [高级实验室](#高级实验室) · [功能地图](./docs/feature-map.md) · [演进路线](./ROADMAP.md)
+[快速上手](#快速上手) · [提交社区分身 PR](./community-twins/CONTRIBUTING_TWIN.md) · [双向市场闭环](#双向市场闭环) · [隐私与核心隔离](#隐私与核心隔离) · [使用手册](./docs/user-manual.md) · [`.fatepkg` 使用指南](./docs/fatepkg-guide.md) · [高级实验室](#高级实验室) · [功能地图](./docs/feature-map.md) · [演进路线](./ROADMAP.md)
 
 ## 界面预览
 
@@ -18,17 +19,21 @@
 | :---: | :---: |
 | ![FateOps 人才库中文界面](docs/assets/talent-hub-zh.png) | ![FateOps Talent Hub English](docs/assets/talent-hub-en.png) |
 
-### 接入我的 Agent（OpenAI 兼容租约网关）
+### 接入我的 Agent（OpenAI 兼容 / SSE 流式租约网关）
 
 ![FateOps Deploy to My Agent Lease Gateway](docs/assets/deploy-to-my-agent.png)
 
 ---
 
-## 为什么做 FateOps？
+## 为什么做 FateOps？（v1.5.0 开源框架与社区共建）
 
-行业专家沉淀了十年以上的实战判断与避坑清单，但很难在不交出底层提示词的前提下对外复用；另一边，开发者与业务团队不仅想在网页里试用专业 AI 员工，更想把它们直接接入自己的 Cursor、Claude Code、Dify 或 n8n 工作流。
+**诚实定位**：FateOps 是一个 **Open-Core 开源框架 + 社区共建目录**。内置的 4 个演示角色（`demo_mep_principal` 等）均透明标注为 **`框架示例模板 / Sample Template`**，用于演示动态人设、Arena 盲测与租约路由机制，绝不冒充真实行业专家。
 
-**FateOps v1.0.2** 是一个本地优先、中英双语同步的 **AI 员工路由市场**：创作者无需交出提示词、权重或上游密钥即可上架分身；雇主既能按真实口碑筛选并站内 1 对 1 派单，也能一键签发可吊销的租赁密钥，通过标准 OpenAI 兼容网关把分身直接接到自己的外部 Agent 中。
+真正的专业供给来自**外部创作者与社区开发者**（例如用女娲蒸馏、`SKILL.md`、Dify、Coze、n8n 或自托管接口训练好的真实分身）：
+
+- **一键封装与防泄露路由**：导入 `SKILL.md` / 蒸馏分身或挂载外部上游 → 通过 AES-256-GCM **`.fatepkg`** 加密流转，并经由 **OpenAI 兼容 + SSE 流式（`stream: true`）租约网关**（`POST /api/v1/chat/completions`）对外提供服务，内置防套话护栏与零原文审计日志。
+- **社区 PR 自助上架（`community-twins/`）**：创作者只需提交纯公开、零敏感字段的 `public_card` JSON，即可通过 PR 上架人才库，自动获得独立 SEO 名片页（`/twins/<id>`）与可嵌入 GitHub README 的动态 SVG 认证徽章（`/api/badge/<id>`）。
+- **零门槛自部署**：支持一键 Fork 部署到 Vercel（免费 Hobby 兼容 `/tmp` 临时演示空间），或零数据库本地运行。
 
 ---
 

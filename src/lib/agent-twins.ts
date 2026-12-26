@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { assembleBundlePrompt, BUNDLES_DIR } from './agent-bundle';
+import { loadCommunityTwins } from './community-twins';
 import { DEMO_TWINS } from './demo-twins';
 import {
   AGE_STAGES,
@@ -174,12 +175,15 @@ export function sanitizeTwinForPublic(twin: AgentTwinProfile): AgentTwinProfile 
 export function toPublicTwinSummary(twin: AgentTwinProfile): PublicAgentTwinSummary {
   const stats = computeTwinStats(twin.reviews ?? []);
   const coreChecksumSha256 = twin.coreChecksumSha256 || computeTwinCoreChecksum(twin);
+  const resolvedOrigin = twin.twinOrigin ?? (twin.isDemo ? 'sample_template' : 'local_user');
   const summary: PublicAgentTwinSummary = {
     id: twin.id,
     name: twin.name,
     tagline: twin.tagline,
     visibility: twin.visibility,
     isDemo: twin.isDemo,
+    twinOrigin: resolvedOrigin,
+    communityMeta: twin.communityMeta ? { ...twin.communityMeta } : undefined,
     sourceKind:
       twin.sourceKind ??
       (twin.upstreamEndpointUrl
@@ -323,7 +327,13 @@ export function filterAgentTwins(twins: AgentTwinProfile[], filter: AgentTwinFil
 
 export function listAgentTwins(
   filter: AgentTwinFilter = {},
-  options: { twinsRootDir?: string; includeDemo?: boolean; sanitizePublic?: boolean } = {}
+  options: {
+    twinsRootDir?: string;
+    communityTwinsDir?: string;
+    includeDemo?: boolean;
+    includeCommunity?: boolean;
+    sanitizePublic?: boolean;
+  } = {}
 ): AgentTwinProfile[] {
   const localTwins = readLocalTwins(options.twinsRootDir ?? TWINS_DIR);
   const byId = new Map<string, AgentTwinProfile>();
@@ -332,13 +342,23 @@ export function listAgentTwins(
     for (const demo of DEMO_TWINS) {
       byId.set(demo.id, {
         ...demo,
+        twinOrigin: demo.twinOrigin ?? 'sample_template',
         reviews: [...demo.reviews],
         stats: computeTwinStats(demo.reviews),
       });
     }
   }
+  if (options.includeCommunity !== false) {
+    const communityTwins = loadCommunityTwins(options.communityTwinsDir);
+    for (const comm of communityTwins) {
+      byId.set(comm.id, comm);
+    }
+  }
   for (const local of localTwins) {
-    byId.set(local.id, local);
+    byId.set(local.id, {
+      ...local,
+      twinOrigin: local.twinOrigin ?? (local.isDemo ? 'sample_template' : 'local_user'),
+    });
   }
 
   const all = Array.from(byId.values()).sort((a, b) => {
@@ -357,7 +377,7 @@ export function listAgentTwins(
 
 export function getAgentTwin(
   twinId: string,
-  options: { twinsRootDir?: string; sanitizePublic?: boolean } = {}
+  options: { twinsRootDir?: string; communityTwinsDir?: string; sanitizePublic?: boolean } = {}
 ): AgentTwinProfile | null {
   const safeId = assertSafeTwinId(twinId);
   const root = options.twinsRootDir ?? TWINS_DIR;
@@ -368,15 +388,22 @@ export function getAgentTwin(
     const parsed = JSON.parse(fs.readFileSync(localPath, 'utf-8').replace(/^\uFEFF/, '')) as AgentTwinProfile;
     parsed.reviews = Array.isArray(parsed.reviews) ? parsed.reviews : [];
     parsed.stats = computeTwinStats(parsed.reviews);
+    parsed.twinOrigin = parsed.twinOrigin ?? (parsed.isDemo ? 'sample_template' : 'local_user');
     found = parsed;
   } else {
-    const demo = DEMO_TWINS.find((d) => d.id === safeId);
-    if (demo) {
-      found = {
-        ...demo,
-        reviews: [...demo.reviews],
-        stats: computeTwinStats(demo.reviews),
-      };
+    const comm = loadCommunityTwins(options.communityTwinsDir).find((c) => c.id === safeId);
+    if (comm) {
+      found = comm;
+    } else {
+      const demo = DEMO_TWINS.find((d) => d.id === safeId);
+      if (demo) {
+        found = {
+          ...demo,
+          twinOrigin: demo.twinOrigin ?? 'sample_template',
+          reviews: [...demo.reviews],
+          stats: computeTwinStats(demo.reviews),
+        };
+      }
     }
   }
 
@@ -516,6 +543,8 @@ export async function upsertAgentTwin(
     tagline: input.tagline.trim(),
     visibility: input.visibility === 'public' ? 'public' : 'private',
     isDemo: existing?.isDemo ? false : undefined,
+    twinOrigin: existing?.twinOrigin === 'community_pr' ? 'community_pr' : 'local_user',
+    communityMeta: existing?.communityMeta,
     sourceKind: resolvedSourceKind,
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,
