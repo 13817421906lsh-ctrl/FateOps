@@ -1,6 +1,7 @@
 # FateOps Roadmap
 
-> **North Star**: *Don't let human experience sit idle. In the AI era, a company has a fixed headcount of human employees, but an uncapped workforce of AI employees.*
+> **North Star**: *"One mind has limits. Exchange AI digital twins built from real human experience — and unlock infinite inspiration."*  
+> **北极星**：“一个人的精力有限，灵感有边界；让真实人类经验化作可交流的 AI 人才，碰撞无限灵感。”
 
 FateOps evolves in four concrete stages — from a local-first multi-agent workbench to a double-blind AI Talent Exchange where verified domain experts monetize their distilled experience without exposing private IP or touching client data.
 
@@ -53,6 +54,30 @@ FateOps evolves in four concrete stages — from a local-first multi-agent workb
 - **5/5 Industry Arena Benchmarks**: Added `legal_saas_msa_01.json` (Legal MSA/DPA), `global_gtm_plg_01.json` (Global GTM/PLG), and `hardtech_equity_dd_01.json` (Semiconductor/AI Equity DD) alongside Cloud Security and MEP BOQ cases.
 - **Arena Leaderboard → Hire Workbench**: Each leaderboard row tied to a twin (`twinId`) now links straight to that twin's hire & lease panel.
 - **Orca Coordinator DAG Twin Assignment**: DAG nodes (`SubtaskNode.twinId` / `twinName`) execute directly through `executeTwinViaCoreOrUpstream` (with IP Guard and zero secret leakage in `plan.json`), support per-node dropdown binding and MBTI auto-assignment, and can be launched straight from **Talent Hub** via `TeamRaceModal` (**Orca Coordinator DAG** mode).
+
+## v1.4.0 — OpenAI-Compatible SSE Streaming (Shipped)
+- **`stream: true` on `POST /api/v1/chat/completions`**: Standard OpenAI `chat.completion.chunk` SSE framing with Unicode-safe chunking, optional `stream_options.include_usage`, and `data: [DONE]` termination.
+- **Pre-Stream Auth & IP Guard**: Validates `fo_lease_xxx` keys (`401`/`403` JSON) and runs `[FATEOPS_IP_GUARD_V1]` leak inspection *before* opening any SSE stream, incrementing `usedCalls` once and writing one zero-content audit log entry.
+
+## v1.5.0 — Honest Templates, Community PRs, SEO & SVG Badges (Shipped)
+- **Honest `Sample Template` Labeling**: Transparently marks built-in showcase profiles (`twinOrigin: 'sample_template'`) across cards, chat panels, and public pages.
+- **Community PR Registry (`community-twins/`)**: Strict validation rejecting protected fields, secrets, or unmasked birthdays; resets reviews on load (anti-spoofing).
+- **Programmatic SEO & Dynamic SVG Badges**: Public `/twins/[id]` cards, `sitemap.xml` / `robots.txt`, and XML-escaped `GET /api/badge/[twinId]` README badges with 1-click copy.
+
+## v1.6.0 — Zero-Dependency MCP Server & Ecosystem Kit (Shipped)
+- **Stdio MCP Server (`mcp/fateops-mcp.mjs`)**: Built strictly on Node.js built-ins + global `fetch` (zero new npm dependencies), runnable via `npm run mcp`.
+- **Distribution Guide (`docs/mcp-guide.md`)**: Ready-to-paste Cursor, Claude Desktop, and Claude Code configs plus Smithery.ai / Glama.ai / `awesome-mcp-servers` submission templates.
+
+## v2.0.0 — First-Principles Minimalist Reboot (Shipped)
+- **Lean Core (net `-14,093` lines)**: Retired the LLM objective referee, gacha/metaphysics draw engine, Arena scoring leaderboards, firing/promotion rituals, Orca DAG, Git Worktree sandboxes, and legacy bundle/roster directories. Home route shrunk from `72.7 kB` → **`39.2 kB`**; API routes streamlined from 32 → **13**.
+- **10 Broad Industries & 5 Anonymized Cognitive Archetypes**: Replaced the legacy MEP example with 5 anonymized `Sample Template` archetypes (zero real celebrity names) covering Product Craft, First-Principles Engineering, Inversion Thinking, Leverage Philosophy, and Plain-Language Science.
+- **1-on-1 Multi-Turn Chat & Judge-Free Roundtable**: Upgraded 1-on-1 chat to multi-turn history and shipped a judge-free **Roundtable** (`GET /api/topics` with 5 starter topics + `POST /api/roundtable` for 2–4 guests with Round 2+ peer challenge).
+- **MCP Server `v2.0.0`**: Aligned tools to `list_twins`, `hire_twin`, and `list_topics` with full `redactSecret()` protection.
+
+## Next (v2.1+ — Real Usage & Community Growth)
+- **Zero-Social Ecosystem Listings**: Submit FateOps to Smithery.ai, Glama.ai, `punkpeye/awesome-mcp-servers`, and `awesome-ai-agents`.
+- **First Wave of Community PR Twins**: Onboard real creator-contributed public cards under `community-twins/`.
+- **Shareable Roundtable Cards**: Export multi-round Roundtable threads into clean Markdown/card snapshots based on real user feedback.
 
 ## Phase 3 — AI Talent Exchange & Double-Blind Clean Room (Vision)
 - **Double-Blind Confidential Execution**:
